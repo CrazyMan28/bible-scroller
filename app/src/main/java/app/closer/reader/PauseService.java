@@ -1,0 +1,212 @@
+package app.closer.reader;
+
+import android.accessibilityservice.AccessibilityService;
+import android.app.KeyguardManager;
+import android.content.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.os.*;
+import android.view.*;
+import android.view.accessibility.AccessibilityEvent;
+import android.widget.*;
+import java.time.*;
+import java.util.*;
+
+/** Observes window transitions only. No screen content or usage history is read. */
+public final class PauseService extends AccessibilityService {
+    static volatile boolean connected;
+    private final Handler h=new Handler(Looper.getMainLooper());
+    private Catalog apps;
+    private WindowManager wm;
+    private View overlay;
+    private LinearLayout card;
+    private String current="",home="";
+    private boolean active,fun,extra;
+    private long lastTick,remaining;
+    private int minutes=10;
+    private final int ink=0xff204538,green=0xff285848,light=0xffe2eee5;
+    private final BroadcastReceiver display=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())){
+                settle();active=false;dismiss();
+            }else if(!current.isEmpty()&&apps.group(current)!=Catalog.OPEN&&!locked()){
+                prompt(false);
+            }
+        }
+    };
+    @Override protected void onServiceConnected(){
+        super.onServiceConnected();
+        apps=new Catalog(this);
+        wm=getSystemService(WindowManager.class);
+        ComponentName launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).resolveActivity(getPackageManager());
+        if(launcher!=null)home=launcher.getPackageName();
+        IntentFilter f=new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(display,f,RECEIVER_NOT_EXPORTED);
+        else registerReceiver(display,f);
+        connected=true;
+    }
+    @Override public void onDestroy(){
+        if(apps!=null){unregisterReceiver(display);settle();}
+        active=false;connected=false;dismiss();h.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+    @Override public void onInterrupt(){settle();active=false;dismiss();current="";}
+    private boolean locked(){
+        return !getSystemService(PowerManager.class).isInteractive() || getSystemService(KeyguardManager.class).isKeyguardLocked();
+    }
+    @Override public void onAccessibilityEvent(AccessibilityEvent event){
+        if(apps==null || event.getPackageName()==null || event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)return;
+        String pkg=event.getPackageName().toString();
+        if(pkg.equals(getPackageName())&&!MainActivity.class.getName().contentEquals(String.valueOf(event.getClassName())))return;
+        if(pkg.equals("com.android.systemui")||pkg.equals(current))return;
+        if(pkg.equals(home)||pkg.equals(getPackageName())||pkg.equals("com.android.settings")){
+            leave();return;
+        }
+        if(!apps.categories.containsKey(pkg)){
+            if(getPackageManager().getLaunchIntentForPackage(pkg)==null)return;
+            apps.refresh(this);
+        }
+        leave();
+        current=pkg;
+        if(!locked()&&apps.group(pkg)!=Catalog.OPEN)prompt(false);
+    }
+    private void leave(){
+        settle();active=false;dismiss();current="";h.removeCallbacks(tick);
+    }
+    static long used(SharedPreferences prefs){
+        return prefs.getLong("day",0)==LocalDate.now().toEpochDay()?prefs.getLong("used",0):0;
+    }
+    private long available(){
+        return Math.max(0,apps.prefs.getInt("minutes",60)*60000L-used(apps.prefs));
+    }
+    private void settle(){
+        if(!active)return;
+        long now=SystemClock.elapsedRealtime();
+        long elapsed=Math.max(0,Math.min(remaining,now-lastTick));
+        remaining-=elapsed;lastTick=now;
+        if(fun&&elapsed>0){
+            LocalDate date=LocalDate.now();
+            long sinceMidnight=System.currentTimeMillis()-date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            long delta=Math.min(elapsed,Math.max(0,sinceMidnight));
+            apps.prefs.edit().putLong("day",date.toEpochDay()).putLong("used",used(apps.prefs)+delta).apply();
+        }
+    }
+    private final Runnable tick=new Runnable(){
+        public void run(){
+            if(!active)return;
+            settle();
+            if(locked()){active=false;return;}
+            if(remaining<=0 || (fun&&!extra&&available()==0)){
+                active=false;prompt(true);return;
+            }
+            h.postDelayed(this,Math.min(1000,remaining));
+        }
+    };
+    private void start(boolean entertainment,boolean extension){
+        if(entertainment&&!extension&&available()==0){limit();return;}
+        dismiss();
+        fun=entertainment;extra=extension;active=true;
+        lastTick=SystemClock.elapsedRealtime();
+        remaining=extra?300000L:minutes*60000L;
+        if(fun&&!extra)remaining=Math.min(remaining,available());
+        h.removeCallbacks(tick);h.postDelayed(tick,Math.min(1000,remaining));
+    }
+    private void prompt(boolean again){
+        boolean mixed=apps.group(current)==Catalog.MIXED;
+        if(!mixed&&available()==0){limit();return;}
+        frame();
+        label("CLOSER    /    "+apps.labels.getOrDefault(current,current),14);
+        label(again?"Still here on purpose?":mixed?"What brings you here?":"Take a moment",26);
+        label(mixed?"Choose how long you need, then your intention. Only entertainment uses your allowance.":
+            (long)Math.ceil(available()/60000.0)+" entertainment minutes left today. Choose a check-in time.",16);
+        LinearLayout times=new LinearLayout(this);
+        times.setGravity(Gravity.CENTER);
+        card.addView(times);
+        Button less=makeButton("−",false),more=makeButton("+",false);
+        TextView duration=text(minutes+" min",18);
+        duration.setGravity(Gravity.CENTER);
+        times.addView(less,dp(60),dp(48));
+        times.addView(duration,new LinearLayout.LayoutParams(0,dp(52),1));
+        times.addView(more,dp(60),dp(48));
+        less.setOnClickListener(v->{minutes=Math.max(1,minutes-(minutes>5?5:1));duration.setText(minutes+" min");});
+        more.setOnClickListener(v->{minutes=Math.min(180,minutes+(minutes<5?1:5));duration.setText(minutes+" min");});
+        if(mixed){
+            choice("Faith & worship",false,()->start(false,false));
+            choice("Study or work",false,()->start(false,false));
+            choice("Personal task",false,()->start(false,false));
+        }
+        choice(mixed?"Entertainment":"Use my allowance",true,()->start(true,false));
+        alternatives();show();
+    }
+    private void limit(){
+        frame();label("CLOSER    /    DAILY LIMIT",14);
+        label("Time for a pause",26);
+        label("You’ve used today’s entertainment allowance. It refreshes at midnight.",16);
+        int mode=apps.prefs.getInt("mode",1);
+        if(mode!=2){
+            Button b=choice("Take 5 more minutes",false,()->start(true,true));
+            if(mode==1){
+                b.setEnabled(false);
+                h.post(new Runnable(){
+                    int n=15;
+                    public void run(){
+                        if(!b.isAttachedToWindow())return;
+                        if(n==0){b.setText("Take 5 more minutes");b.setEnabled(true);return;}
+                        b.setText("Pause for "+(n--)+" seconds");h.postDelayed(this,1000);
+                    }
+                });
+            }
+        }
+        alternatives();show();
+    }
+    private void alternatives(){
+        choice("Read today’s verse",false,()->{
+            leave();
+            startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("daily",true));
+        });
+        choice("Return home",false,()->{leave();performGlobalAction(GLOBAL_ACTION_HOME);});
+    }
+    private int dp(int i){return Math.round(i*getResources().getDisplayMetrics().density);}
+    private GradientDrawable bg(int color){
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(17));return d;
+    }
+    private TextView text(String value,int size){
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(ink);
+        if(size>20)t.setTypeface(Typeface.SERIF,Typeface.BOLD);
+        t.setPadding(0,dp(5),0,dp(9));return t;
+    }
+    private void label(String s,int size){card.addView(text(s,size));}
+    private Button makeButton(String s,boolean primary){
+        Button b=new Button(this);
+        b.setText(s);b.setAllCaps(false);b.setTextSize(16);
+        b.setTextColor(primary?Color.WHITE:ink);b.setBackground(bg(primary?green:light));
+        return b;
+    }
+    private Button choice(String title,boolean primary,Runnable handler){
+        Button b=makeButton(title,primary);
+        b.setOnClickListener(v->handler.run());
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.topMargin=dp(8);card.addView(b,p);return b;
+    }
+    private void frame(){
+        dismiss();
+        FrameLayout root=new FrameLayout(this);
+        root.setBackgroundColor(0xdd152f2c);root.setPadding(dp(16),dp(25),dp(16),dp(25));
+        ScrollView scroll=new ScrollView(this);
+        card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(bg(0xfffaf9f3));card.setPadding(dp(20),dp(22),dp(20),dp(22));
+        scroll.addView(card);
+        root.addView(scroll,new FrameLayout.LayoutParams(Math.min(dp(410),getResources().getDisplayMetrics().widthPixels-dp(32)),-2,Gravity.CENTER));
+        overlay=root;
+    }
+    private void show(){
+        WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,-1,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
+        p.setTitle("Closer check-in");wm.addView(overlay,p);
+    }
+    private void dismiss(){
+        if(overlay!=null&&overlay.isAttachedToWindow())wm.removeViewImmediate(overlay);
+        overlay=null;
+    }
+}

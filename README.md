@@ -1,0 +1,48 @@
+# Closer
+
+An offline Android Bible reader that helps you decide how you want to use your phone. This repository also includes a desktop preview. No account, subscription or server is needed.
+
+<img src="docs/today.png" width="250" alt="Today with the verse of the day"> <img src="docs/reader.png" width="250" alt="Reading the daily verse in context"> <img src="docs/check-in.png" width="250" alt="A timed Android check-in">
+
+## Try the app
+
+Download **Closer-debug.apk** from the private GitHub release and open it on an Android 9 or newer device with an up-to-date Android System WebView. This is a debug-signed test build for personal use. It has not been published on Google Play.
+
+- **Today** offers a daily verse, its chapter, a guided starting point in Mark and four topics. The verse changes at local midnight.
+- **Bible** opens all 66 books. Search for a passage such as John 3:16 or a word. Tap a verse to bookmark it and add a private note. Use Aa to adjust reading size or the play button for device speech. An English voice must be installed.
+- **Saved** keeps verses and notes on the device.
+- **Screen time** lets you edit categories, change your free allowance and choose how strictly to handle the limit.
+
+Open [web/index.html](web/index.html) locally in a modern browser to preview the same reader. The browser has sample apps with **Try** buttons. It times sessions in the open tab and cannot intercept other programs. Phone and browser data are separate.
+
+## Optional Android check-ins
+
+Go to **Screen time → Set up**. Review the local disclosure. If you want the prompts, enable **Closer check-ins** in Android Accessibility settings. This is a sensitive permission. You can disable it at any time. If the device restricts this setting for sideloaded apps, the Bible still works without it.
+
+The service listens for window switches, uses app package names and elapsed time, and draws a temporary prompt. It does not request access to window content, screenshots, messages or typed text. Closer requests no internet permission. Device speech is handled by your selected text-to-speech engine.
+
+- Useful apps open freely. Essentials and messaging are suggested as useful.
+- Mixed apps such as browsers and YouTube ask for a duration and purpose. Faith, study and personal tasks do not deduct minutes. Entertainment does.
+- Games and social apps are suggested as distracting. They use the entertainment allowance. Review suggestions as Android metadata varies. The launcher, system settings and Closer stay available.
+- The default is 60 free minutes per local day. Gentle offers five extra minutes, Balanced adds a 15-second pause before the extension, and Firm does not offer an extension.
+- Check-ins apply while the app is in front. Switching to another recognized app or turning off the screen ends the session. Reopening prompts again. The service trusts the intention you choose and cannot distinguish Shorts from a sermon. Split-screen, system overlays and device power management may affect timing. This is a voluntary companion, not a parental lock.
+
+## Build and test
+
+Use JDK 17, Android SDK platform 37.1 and Build Tools 36 with ANDROID_HOME set. Gradle is pinned in the wrapper.
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+npm install --no-save --no-package-lock playwright-core
+node tools/smoke.cjs
+```
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The browser test uses an isolated Chrome profile. It covers navigation, saved notes, search, timed sessions, allowance modes, persistence, day rollover and five screen widths.
+
+For a device check, activate check-ins on a test device, mark a browser as mixed and launch it. Select one minute of Entertainment. Wait for the check-in, open today's Scripture and verify one minute was charged. Repeat with a study session and verify the allowance remains unchanged. Open a useful app and verify it opens freely.
+
+## Sources
+
+[World English Bible Updated](https://ebible.org/bible/details.php?id=engwebp) from eBible.org is public domain. The bundled 66-book edition contains 1,189 chapters. The source's five empty verse entries are omitted without renumbering. Use `python tools/import_bible.py` to refresh it. Reading prompts are separate from Scripture.
+
+DM Sans and Source Serif 4 are distributed under their respective SIL Open Font Licenses in the web directory. Landscape illustrations are drawn locally in web/art.js.

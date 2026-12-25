@@ -1,0 +1,12 @@
+<resources>
+  <string name="disclosure">Optional screen time reminders. Closer detects app switches by package name and displays intention prompts. It does not retrieve window contents. Activity totals stay on your phone. Disable this service at any time to stop check-ins.</string>
+  <style name="Closer" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:fontFamily">sans</item>
+    <item name="android:windowBackground">#F9F8F3</item>
+    <item name="android:colorAccent">#265749</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+    <item name="android:statusBarColor">#F9F8F3</item>
+    <item name="android:navigationBarColor">#F9F8F3</item>
+  </style>
+</resources>

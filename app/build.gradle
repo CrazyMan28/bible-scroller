@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' version '9.5.3' }
+
+android {
+    namespace 'app.closer.reader'
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    defaultConfig {
+        applicationId 'app.closer.reader'
+        minSdk 28
+        targetSdk 36
+        versionCode 1
+        versionName "1.0"
+    }
+    sourceSets { main.assets.srcDirs = ['../web'] }
+}

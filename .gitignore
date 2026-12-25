@@ -1,0 +1,13 @@
+.work/
+.gradle/
+**/build/
+*.apk
+*.aab
+*.jks
+*.keystore
+local.properties
+.idea/
+node_modules/
+*.iml
+__pycache__/
+*.log
