@@ -36,7 +36,7 @@ final class Catalog {
             if(info.category==ApplicationInfo.CATEGORY_GAME || info.category==ApplicationInfo.CATEGORY_SOCIAL ||
               pkg.matches(".*(instagram|facebook.katana|musically|tiktok|snapchat|reddit|twitter|pinterest).*"))
                 category=FUN;
-            if(browsers.contains(pkg) || pkg.matches(".*(youtube|browser|chrome|firefox|microsoft.emmx|brave).*"))
+            if(browsers.contains(pkg) || pkg.matches(".*(youtube|browser|chrome|firefox|microsoft.emmx|brave|com.openai.chatgpt).*"))
                 category=MIXED;
             if(pkg.matches(".*(messag|whatsapp|telegram|signal|messenger|facebook.orca|dialer|contacts|maps|settings|launcher|incallui|mms).*"))
                 category=OPEN;
@@ -62,5 +62,17 @@ final class Catalog {
             catch(JSONException ex){throw new IllegalStateException(ex);}
         }
         return entries.toString();
+    }
+    String icon(Context context,String pkg){
+        if(!labels.containsKey(pkg))return "";
+        try{
+            android.graphics.drawable.Drawable icon=context.getPackageManager().getApplicationIcon(pkg);
+            android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(96,96,android.graphics.Bitmap.Config.ARGB_8888);
+            icon.setBounds(0,0,96,96);
+            icon.draw(new android.graphics.Canvas(bitmap));
+            java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,bytes);
+            return android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP);
+        }catch(PackageManager.NameNotFoundException|RuntimeException e){return "";}
     }
 }

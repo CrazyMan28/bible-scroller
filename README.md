@@ -21,7 +21,13 @@ Open [web/index.html](web/index.html) locally in a modern browser to preview the
 
 Closer follows your phone's light or dark appearance. The first launch after installation or upgrade opens an optional setup. Return to it from **Settings → Personalize Closer**. Your answers and unfinished first-run progress stay on this device. You can skip setup and keep your previous settings.
 
-Enter your average daily phone time and activities. Closer estimates years of screen time by multiplying daily minutes by an example lifespan and dividing by 1,440. The default lifespan is 80 years and can be edited. Choose a goal for a suggestion on Today, then pick an entertainment allowance and reminder style. The final step explains both optional Android accessibility services separately. Each requires manual approval in Android settings. Reading works without either.
+Enter an estimate or optionally allow Android Usage access. Closer estimates foreground activity today and averages the prior days with records, up to seven days. Counts can differ from Digital Wellbeing, especially with split screen, lock screens or incomplete history. Choose **Use average** to apply the estimate. The lifetime example multiplies daily minutes by an editable lifespan (80 years by default) and divides by 1,440.
+
+Setup highlights the three most used installed apps over the available days, or suggests apps when history is unavailable. Tap an app to change its category or add an entertainment cap. Choose **All apps** to search. Each entertainment session uses both the shared allowance and any individual cap. Limits count timed entertainment from when you set them. Time spent earlier and purposeful sessions are excluded.
+
+Pick a goal and a two-, five- or ten-minute reading habit. Preview the seven passages and choose a mixed or distracting app where Closer can offer your reading during check-ins. The Today card shows your next passage. Mark one reading complete per day. Missed days keep your place. A different goal starts a new week and preserves reading streak history.
+
+Review Usage access, app check-ins and the experimental YouTube Shorts blocker separately. Each needs approval in Android settings. Reading works without any of these. The last screen summarizes your settings before you finish. Android permissions you enable remain active even if you cancel the setup. Manage them in Android settings.
 
 An animated 3D chapel follows your progress. Reduced motion keeps the scene still, and devices without WebGL 2 use a painted landscape instead.
 
@@ -36,7 +42,7 @@ An animated 3D chapel follows your progress. Reduced motion keeps the scene stil
 
 Go to **Screen time → Set up**. Review the local disclosure. If you want the prompts, enable **Closer check-ins** in Android Accessibility settings. This is a sensitive permission. You can disable it at any time. If the device restricts this setting for sideloaded apps, the Bible still works without it.
 
-The regular check-in service listens for window switches, uses app package names and elapsed time, and draws a temporary prompt. It works independently of the Shorts service and does not request window content. Closer requests no internet permission. Device speech is handled by your selected text-to-speech engine.
+The regular check-in service listens for window switches, uses app package names and elapsed time, and draws a temporary prompt. It works independently of the Shorts service and does not request window content. Closer stores daily session totals and the current day's entertainment counters for capped apps locally. Usage history from Android stays in memory. Chosen limits, the reading cue and your selected estimate stay on your device. Closer requests no internet permission. Device speech is handled by your selected text-to-speech engine.
 
 - Useful apps open freely. Essentials and messaging are suggested as useful.
 - Mixed apps such as browsers and YouTube ask for a duration and purpose. Faith, study and personal tasks do not deduct minutes. Entertainment does.

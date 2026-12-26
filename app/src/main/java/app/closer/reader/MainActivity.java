@@ -15,6 +15,7 @@ import java.util.Locale;
 public final class MainActivity extends Activity {
     private WebView web;
     private Catalog catalog;
+    private final java.util.concurrent.ExecutorService statsWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private TextToSpeech tts;
     private volatile boolean ready;
     private static final String HOME="file:///android_asset/index.html";
@@ -81,6 +82,10 @@ public final class MainActivity extends Activity {
     }
     private void finishAudio(){runOnUiThread(()->{if(web!=null)web.evaluateJavascript("hush()",null);});}
     private void openVerse(){
+        if(getIntent().getBooleanExtra("plan",false)){
+            getIntent().removeExtra("plan");
+            web.evaluateJavascript("openPlan()",null);
+        }
         if(getIntent().getBooleanExtra("daily",false)){
             getIntent().removeExtra("daily");
             web.evaluateJavascript("openDailyVerse()",null);
@@ -97,6 +102,7 @@ public final class MainActivity extends Activity {
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){navigateBack();}
     @Override protected void onDestroy(){
+        statsWorker.shutdownNow();
         ready=false;tts.stop();tts.shutdown();web.destroy();web=null;
         super.onDestroy();
     }
@@ -104,9 +110,32 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public boolean isDark(){return !getResources().getBoolean(R.bool.light_bars);}
         @JavascriptInterface public boolean animationsEnabled(){return android.animation.ValueAnimator.areAnimatorsEnabled();}
         @JavascriptInterface public String apps(){catalog.refresh(MainActivity.this);return catalog.asJson();}
-        @JavascriptInterface public void configure(String groups,int limit,int mode){
+        @JavascriptInterface public String appIcon(String pkg){return catalog.icon(MainActivity.this,pkg);}
+        @JavascriptInterface public boolean usageAllowed(){return PhoneTime.allowed(MainActivity.this);}
+        @JavascriptInterface public void loadUsage(int ticket){
+            statsWorker.execute(()->{
+                String data=PhoneTime.snapshot(MainActivity.this);
+                runOnUiThread(()->{
+                    if(web!=null)web.evaluateJavascript("window.receiveUsage?.("+ticket+","+org.json.JSONObject.quote(data)+")",null);
+                });
+            });
+        }
+        @JavascriptInterface public void usageSettings(){
+            runOnUiThread(()->{
+                Intent settings=new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+                try{
+                    startActivity(new Intent(settings).setData(android.net.Uri.parse("package:"+getPackageName())));
+                }catch(ActivityNotFoundException missing){
+                    try{startActivity(settings);}catch(ActivityNotFoundException e){
+                        android.widget.Toast.makeText(MainActivity.this,"Find Usage access in Android settings",android.widget.Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+        }
+        @JavascriptInterface public String appUsage(){return Usage.appUsage(catalog.prefs);}
+        @JavascriptInterface public void configure(String groups,int limit,int mode,String budgets,String planApp){
             catalog.prefs.edit().putString("overrides",groups).putInt("minutes",Math.min(1440,Math.max(1,limit)))
-                .putInt("mode",mode).apply();
+                .putInt("mode",Math.min(2,Math.max(0,mode))).putString("budgets",budgets).putString("planApp",planApp).apply();
         }
         @JavascriptInterface public boolean enabled(){return PauseService.connected;}
         @JavascriptInterface public long used(){return Usage.today(catalog.prefs);}

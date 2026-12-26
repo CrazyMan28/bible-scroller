@@ -1,10 +1,10 @@
 let setup=null, chapel=null, queuedVerse=false;
 const phoneUses=["Social media","Messaging","Videos","Games","Work or study","Reading","Other"];
 const goals=[
- ["Spend more time with God","Read today’s passage","daily","sun"],
- ["Understand the Bible","Begin the guide through Mark","read:MAR.1","bible"],
- ["Spend less time scrolling","Review your app categories","focus","focus"],
- ["Find a moment of peace","Explore verses about peace","topic:peace","leaf"],
+ ["Spend more time with God","sun"],
+ ["Understand the Bible","bible"],
+ ["Spend less time scrolling","focus"],
+ ["Find a moment of peace","leaf"],
 ];
 const helpOptions=[
  ["Give me gentle reminders","I can take five extra minutes."],
@@ -12,19 +12,26 @@ const helpOptions=[
  ["Hold me to my limit","No extra entertainment time."],
 ];
 const questions=[
- ["How much screen time do you have?","Estimate your daily average, including work and entertainment. You can check Digital Wellbeing on your phone."],
- ["What do you do on your phone?","Choose all that apply. You can fine-tune the category for each app later."],
+ ["How much screen time do you have?","Use your phone’s daily average or enter your own estimate. Include work and entertainment."],
+ ["What do you do on your phone?","Choose all that apply. We’ll help you pick which apps to pause."],
  ["How many years would you spend on your phone at this rate?",""],
  ["What do you want out of Closer?","Choose what matters most to you right now."],
  ["How can we help you get off your phone?","Choose what happens when your daily entertainment time runs out."],
- ["Choose your permissions","Both features are optional. You can read the entire Bible without granting access."],
+ ["Which apps need a pause?","Tap an app to change its category or give it a daily limit within your allowance."],
+ ["Make time for Scripture","Here’s a seven-day plan for your goal. Pick an app where you’d like a reminder to read."],
+ ["Choose your permissions","Each service is optional. You can read the whole Bible without granting access."],
+ ["Your week with Closer","Review your choices. You can change them anytime in Settings."],
 ];
 function openDailyVerse(){if(setup)queuedVerse=true;else go("reader",daily());}
 function startSetup(editing){
  hush();
  const draft=editing?null:state.setupDraft;
  setup={step:0,hours:3,minutes:30,years:80,uses:[],goal:null,
+  readTime:state.plan?.readTime||5,appId:state.plan?.appId,
+  rules:{...state.apps},caps:{...state.caps},
   ...state.profile,...draft,editing,limit:draft?.limit??state.limit,mode:draft?.mode??state.mode};
+ if(setup.step>=5)loadApps();
+ if(usageTicket&&hasUsage()&&!setup.editing&&!draft)pendingAverage=true;
  document.body.classList.add("setting-up");
  $("aside").innerHTML="";
  $("main").innerHTML=`<div class="intro">
@@ -72,22 +79,27 @@ function updateEstimate(){
 }
 function stepBody(n){
  switch(n){
- case 0:return `<div class="time-entry">${quantity('hours','Hours',0,24)}<b>:</b>${quantity('minutes','Minutes',0,59)}</div>
+ case 0:return `<div id="usage-prompt">${usagePrompt()}</div><div class="time-entry">${quantity('hours','Hours',0,24)}<b>:</b>${quantity('minutes','Minutes',0,59)}</div>
  <div class="presets">${[1,2,4,6,8].map(h=>btn('welcome:h'+h,h+'h','suggest')).join('')}</div>`;
  case 1:return '<div class="pick-grid">'+phoneUses.map((title,i)=>setupChoice('u'+i,title,null,setup.uses.includes(i))).join('')+'</div>';
  case 2:return `<div class="life-box"><strong id="life-value" aria-live="polite"></strong><div class="lifetime"><i></i></div><div id="life-caption"></div></div><div class="row number-line"><label for="setup-years">Example lifespan</label>${quantity('years','Years',1,120)}</div>`;
- case 3:return goals.map(([title,,,glyph],i)=>setupChoice('g'+i,title,null,setup.goal===i,glyph)).join('');
+ case 3:return goals.map(([title,glyph],i)=>setupChoice('g'+i,title,null,setup.goal===i,glyph)).join('');
  case 4:return helpOptions.map(([title,sub],i)=>setupChoice('m'+i,title,sub,setup.mode===modes[i])).join('')+
  `<div class="row number-line"><label for="setup-limit">Free entertainment per day</label>${quantity('limit','Minutes',1,1440)}</div>`;
- case 5:return `<div class="access-card"><div class="row"><h3>App check-ins</h3>${btn("access","Set up","soft")}</div>
- <p>Notice app switches and show timed reminders. Only your app choice and time are used.</p></div>
+ case 5:return `<div id="app-picks">${appPicks()}</div>`;
+ case 6:return planChoices();
+ case 7:return `${native?`<div class="access-card"><div class="row"><h3>Phone activity</h3>${btn("usage",hasUsage()?"On · Manage":"Set up","soft")}</div><p>See your screen time and most used apps.</p></div>`:""}
+ <div class="access-card"><div class="row"><h3>App check-ins</h3>${btn("access","Set up","soft")}</div>
+ <p>Show timed reminders, apply limits and offer your Bible plan when you open a chosen app.</p></div>
  <div class="access-card"><div class="row"><h3>Block YouTube Shorts</h3>${btn("shorts","Set up","soft")}</div>
  <p>Check for visible Shorts player controls in YouTube and go back when they appear.</p></div>
- <p class="access-info">${native?"Android opens Accessibility settings for each service. Return here after you make a choice.":"This preview cannot request Android access. Open Closer on Android for phone controls."}</p>`;
+ <p class="access-info">${native?"Return from Android settings after each choice. You can skip any of these.":"This preview cannot request Android access. Open Closer on Android for phone controls."}</p>`;
+ case 8:return review();
  }
 }
 function updatePermissionButtons(){
- if(setup?.step!==5)return;
+ if(setup?.step!==7)return;
+ if(native)$('.access-card [data-act="usage"]').textContent=hasUsage()?"On · Manage":"Set up";
  for(const [id,active] of [["access",native?.enabled()],["shorts",native?.shortsEnabled()]]){
   const b=$('.access-card [data-act="'+id+'"]');
   b.textContent=!native?"Details":active?"On · Manage":"Set up";
@@ -100,11 +112,12 @@ function showStep(){
  $('.intro').dataset.step=n;
  $('.rail').innerHTML=questions.map((_,i)=>'<i class="'+(i<=n?'filled':'')+'"></i>').join('');
  $('.measure span').textContent=`${n+1} of ${questions.length}`;
+ if(n===5)loadApps();
  $('#step-content').innerHTML=`<div class="reveal"><h1 tabindex="-1">${title}</h1>${help?'<p>'+help+'</p>':''}
  <div class="answer">${stepBody(n)}</div>
  <div class="setup-error" role="alert"></div>
  <div class="advance">${n?btn("welcome:back",icon("back"),"soft","Previous question"):''}
- ${btn('welcome:next',(n===5?'Finish setup':'Continue')+icon('next',19),'primary')}</div>
+ ${btn('welcome:next',(n===8?'Finish setup':n===7?'Review my choices':'Continue')+icon('next',19),'primary')}</div>
  ${n===0?'<small class="privacy">Your answers stay on this device.</small>':''}</div>`;
  if(n===2)updateEstimate();
  updatePermissionButtons();chapel?.step(n);
@@ -118,24 +131,25 @@ function backSetup(){
 }
 function finishSetup(apply){
  const editing=setup.editing;
+ if(!editing&&!apply)state.skippedPersonalization=true;
  if(apply){
   const {hours,minutes,years,goal,uses,mode,limit}=setup;
   state.profile={hours,minutes,years,goal,uses};
+  state.apps={...setup.rules};state.caps={...setup.caps};commitPlan();
   state.mode=mode;state.limit=limit;state.hideHint=false;
  }
  delete state.setupDraft;
  state.setupComplete=true;config();
  chapel?.dispose();chapel=null;setup=null;
  document.body.classList.remove("setting-up");
- if(queuedVerse){queuedVerse=false;go("reader",daily());}
+ if(queuedPlan){queuedPlan=false;openPlan();}
+ else if(queuedVerse){queuedVerse=false;go("reader",daily());}
  else if(editing&&!apply){render();window.scrollTo(0,0)}
  else go("today");
 }
 function setupHint(){
- if(!state.profile||state.hideHint)return "";
- const [,title,act,glyph]=goals[state.profile.goal];
- const priority=state.profile.uses.includes(2)?"Review video app limits":state.profile.uses.includes(0)?"Review social media limits":title;
- return `<div class="panel welcome-hint row">${btn(act,icon(glyph)+(act==='focus'?priority:title)+icon("next",16))}${btn("hideHint",icon('x',18),'','Dismiss suggestion')}</div>`;
+ if(state.hideHint||state.skippedPersonalization)return "";
+ return `<div class="panel welcome-hint row">${btn("setup",icon("bible")+"Set up app limits and a Bible plan"+icon("next",16))}${btn("hideHint",icon('x',18),'','Dismiss suggestion')}</div>`;
 }
 function validateStep(){
  for(const el of document.querySelectorAll('[data-field]')){
@@ -151,6 +165,7 @@ function validateStep(){
 document.addEventListener("input",e=>{
  if(!setup||!e.target.dataset.field)return;
  const el=e.target;
+ if(setup.step===0){pendingAverage=false;setup.imported=false;$("#usage-prompt").innerHTML=usagePrompt()}
  if(el.validity.valid)setup[el.dataset.field]=el.valueAsNumber;
  if(setup.step===2&&el.validity.valid)updateEstimate();
  if(el.validity.valid)saveDraft();
@@ -163,11 +178,12 @@ function setupAction(id){
  if(id==='next'){
    const err=validateStep();
    if(err){$('.setup-error').textContent=err;return}
-   if(setup.step===5)return finishSetup(true);
+   if(setup.step===8)return finishSetup(true);
    setup.step++;saveDraft();showStep();return;
  }
  const n=Number(id.slice(1)),type=id.charAt(0);
  if(type==='h'){
+  pendingAverage=false;setup.imported=false;$("#usage-prompt").innerHTML=usagePrompt();
   setup.hours=n;setup.minutes=0;
   $('#setup-hours').value=n;$('#setup-minutes').value=0;
  }

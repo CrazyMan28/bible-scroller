@@ -146,7 +146,7 @@ window.createChapel = function(host) {
   document.addEventListener('visibilitychange',refresh);motion.addEventListener('change',refresh);
   window.addEventListener('closer-theme',theme);
   return {
-    step(n){step=n;target=[.54,-.32,-.74,.36,.69,.18][step];if(still)draw(performance.now(),true)},
+    step(n){step=n;target=[.54,-.32,-.74,.36,.69,.18,-.48,.35,.02][step]??.54;if(still)draw(performance.now(),true)},
     dispose(){
       stopped=true;cancelAnimationFrame(raf);observer.disconnect();
       document.removeEventListener('visibilitychange',refresh);motion.removeEventListener('change',refresh);

@@ -25,6 +25,8 @@ const defaults = {
   last: "MAR.1",
   size: 21,
   apps: {},
+  caps: {},
+  spent: {},
   limit: 60,
   mode: "Balanced",
   day: "",
@@ -221,13 +223,13 @@ function today() {
     <div class="ref">${label(ref)} <span>· &nbsp;WEB</span></div>
     ${btn("read:" + ref, "Read chapter " + icon("next", 18), "paper")}
   </section>
-  ${setupHint()}
+  ${state.plan?planCard():setupHint()}
   <div class="pair">
     <section class="box"><div class="row"><h2>${state.started ? "Continue reading" : "Start reading"}</h2>${btn("bible", icon("right", 20), "link", "Browse the Bible")}</div>
       ${btn("read:" + state.last, `<div class="thumb">${ill("mark")}</div><div class="grow"><strong>${caption}</strong><div class="muted">Chapter ${c} of ${Object.keys(scripture[b]).length}</div><div class="textlink">${state.started ? "Continue" : "Begin journey"} ${icon("next", 17)}</div></div>`, "journey")}
     </section>
     <section class="box"><div class="row"><h2>Screen time</h2>${btn("focus", icon("right", 20), "link", "Screen time settings")}</div>
-      ${btn("focus", `<div class="ring"><div>${icon("focus", 30)}</div></div><div class="grow"><strong class="remaining"></strong><div class="muted">Daily entertainment · ${state.limit} min</div><div class="textlink">Manage limits ${icon("next", 17)}</div></div>`, "journey")}
+      ${btn("focus", `<div class="ring"><div>${icon("focus", 30)}</div></div><div class="grow"><strong class="remaining"></strong><div class="muted">Daily entertainment · ${state.limit} min</div><div id="phone-today">${phoneToday()}</div><div class="textlink">Manage limits ${icon("next", 17)}</div></div>`, "journey")}
     </section>
   </div>
   ${streakPanel()}
@@ -390,6 +392,7 @@ function reader() {
   return `<article><div class="row toolbar">${btn("back", icon("back"), "circle", "Go back")}${btn("chapters:" + b, label(ref) + icon("down", 16), "chapter")}
  <div class="row">${btn("font", "Aa", "circle", "Reading size")}${btn("listen", icon("play", 18), "circle listen", "Read aloud")}</div></div>
  <div class="eyebrow">World English Bible</div><h1>${book(b)} ${c}</h1>
+ ${planReader(ref)}
  ${b === "MAR" ? `<details open><summary>Reading guide</summary>${guidance[c - 1]}</details>` : ""}
  <div class="passage" style="font-size:${state.size}px">${Object.entries(
    verse(ref),
@@ -418,6 +421,8 @@ const reasons = [
 ];
 const examples = [
   ["YouTube", 1],
+  ["ChatGPT", 1],
+  ["Bible", 0],
   ["Browser", 1],
   ["Messages", 0],
   ["Phone", 0],
@@ -435,6 +440,8 @@ function config() {
       JSON.stringify(state.apps),
       state.limit,
       modes.indexOf(state.mode),
+      JSON.stringify(state.caps),
+      state.plan?.appId||"",
     );
   persist();
 }
@@ -442,6 +449,7 @@ function sync() {
   if (state.day !== dateKey()) {
     state.day = dateKey();
     state.used = 0;
+    state.spent = {};
     if (state.session) {
       const midnight = new Date().setHours(0, 0, 0, 0);
       if (state.session.from < midnight) {
@@ -497,7 +505,7 @@ function appList(filter = "") {
       .map(
         (
           a,
-        ) => `<div class="appRow"><span class="dot g${group(a)}"></span><b>${esc(a.name)}</b>
+        ) => `<div class="appRow"><span class="dot g${group(a)}"></span>${btn("tune:"+a.id,`<span>${esc(a.name)}<small>${snapshot?.apps?span(todayMs(a))+" today · ":""}${group(a)===0?"Free":state.caps[a.id]?span(appSpent[a.id]||0)+" / "+state.caps[a.id]+"m":"Set limit"}</small></span>`,"app-edit")}
  <select aria-label="Category for ${esc(a.name)}" data-id="${esc(a.id)}">${groups.map((g, i) => `<option value="${i}" ${group(a) === i ? "selected" : ""}>${g}</option>`).join("")}</select>
  ${native ? "" : btn("test:" + a.id, "Try", "link")}</div>`,
       )
@@ -506,10 +514,10 @@ function appList(filter = "") {
 }
 function focus() {
   const on = native?.enabled();
-  if (native) apps = JSON.parse(native.apps());
+  loadApps();
   return (
     header("Screen time", "Daily balance") +
-    `<section class="box">
+    `<div id="phone-summary">${phoneSummary()}</div><section class="box">
  <div class="journey"><div class="ring"><div>${icon("focus", 30)}</div></div><div class="grow"><h2 class="remaining"></h2><div class="muted">Of ${state.limit} free entertainment minutes today</div></div>${btn("budget", "Edit", "soft")}</div>
  <div class="line"></div><div class="row"><h3>Accountability</h3>${btn("mode", state.mode + icon("down", 16), "soft")}</div>
  <p>${["Allow extra time after a reminder.", "Pause for 15 seconds before taking extra time.", "Stop entertainment when your allowance runs out."][modes.indexOf(state.mode)]} Your allowance resets at midnight.</p></section>
@@ -517,7 +525,7 @@ function focus() {
  <section class="panel info">${native ? `<div class="row"><b>App check-ins are ${on ? "on" : "off"}</b>${btn("access", on ? "Manage" : "Set up", "primary")}</div>${on ? "Your rules apply when you switch apps." : "Enable optional Android access to use your rules outside Closer."}` : "<b>Desktop preview</b>Use Try to run a timed session here. Phone controls are available in the Android app. Keep this tab open for check-ins."}</section>
  ${weekly()}${controls()}
  <h2 class="section-title">App categories</h2>
- <p>Useful apps open freely. Mixed apps ask what you’re here for. Distracting apps use your entertainment allowance.</p>
+ <p>Tap an app to set a daily entertainment limit. Useful apps open freely. Mixed apps ask your intention. Distracting apps use your entertainment allowance.</p>
  ${native ? `<label class="search">${icon("search")}<input id="filter" placeholder="Find an installed app" type="search"></label>` : ""}
  <section class="box" id="apps">${appList()}</section>${btn("reset", "Restore suggested categories", "rest")}`
   );
@@ -556,7 +564,7 @@ function begin(extra = false) {
   clearInterval(wait);
   if (!purpose) return notify("Choose an intention first.");
   let fun = purpose === "Entertainment",
-    available = left();
+    available = previewLeft(sessionApp);
   if (!extra) {
     duration = Math.floor(Number($("#minutes").value));
     if (!(duration >= 1 && duration <= 180))
@@ -586,7 +594,7 @@ function outOfTime() {
     balanced = state.mode === "Balanced";
   popup(
     "Time for a pause",
-    `<p>You’ve used today’s entertainment allowance. Take a breath or spend a moment with Scripture.</p>${btn("daily", "Read today’s verse", "primary wide")}${firm ? "" : btn("extra", "Take 5 more minutes", "soft wide")}${btn("close", "Finish", "rest")}`,
+    `<p>You’ve reached your entertainment limit here. Take a breath or spend a moment with Scripture.</p>${state.plan?.appId===sessionApp?btn("plan","Read my Bible plan","primary wide"):""}${btn("daily", "Read today’s verse", "primary wide")}${firm ? "" : btn("extra", "Take 5 more minutes", "soft wide")}${btn("close", "Finish", "rest")}`,
   );
   if (balanced) {
     const button = $("[data-act=extra]");
@@ -608,13 +616,14 @@ function endSession(check = false) {
   if (!s) return;
   addSession(s);
   if (s.fun) state.used += Math.max(0, Math.min(Date.now(), s.end) - s.from);
+  if(s.fun&&state.caps[s.name])state.spent[s.name]=(state.spent[s.name]||0)+Math.max(0,Math.min(Date.now(),s.end)-s.from);
   delete state.session;
   persist();
   if (page === "focus") render();
   else refreshTime();
   if (check) {
     sessionApp = s.name;
-    if (s.fun && !left()) outOfTime();
+    if (s.fun && !previewLeft(s.name)) outOfTime();
     else intention(s.name, true);
   }
 }
@@ -669,6 +678,18 @@ function action(val, el) {
   if (nav[cmd] || cmd === "settings" || cmd === "topic") return go(cmd, id);
   switch (cmd) {
     case "setup":return startSetup(true);
+    case "usage":return usageDialog();
+    case "grantUsage":
+      modal.close();pendingAverage=setup?.step===0;return native?.usageSettings();
+    case "useAverage":return applyAverage();
+    case "browseApps":return browseApps();
+    case "tune":return tuneApp(id);
+    case "setCap":$("#app-cap").value=id||"";return;
+    case "saveApp":return saveApp(id);
+    case "plan":return openPlan();
+    case "planList":return planList();
+    case "planDone":return completePlanDay();
+    case "planAgain":return restartPlan();
     case "welcome":return setupAction(id);
     case "hideHint":state.hideHint=true;persist();return rerender();
     case "shorts":
@@ -793,6 +814,7 @@ function action(val, el) {
     case "restore":
       endSession();
       state.apps = {};
+      state.caps = {};
       break;
     case "access":
       return popup(
@@ -843,6 +865,7 @@ document.addEventListener("change", (e) => {
   if (id) {
     if (state.session?.name === id) endSession();
     state.apps[id] = Number(e.target.value);
+    if(!state.apps[id])delete state.caps[id];
     config();
     $("#apps").innerHTML = appList($("#filter")?.value || "");
     notify("Category updated");
@@ -850,13 +873,15 @@ document.addEventListener("change", (e) => {
 });
 function resumeApp() {
   matchAppearance();
+  fetchUsage();
   if (setup) {
     updatePermissionButtons();
     // Android may finish binding the selected service just after onResume.
-    if (setup.step===5) setTimeout(updatePermissionButtons,1000);
+    if (setup.step===7) setTimeout(updatePermissionButtons,1000);
+    if (setup.step===0)$("#usage-prompt").innerHTML=usagePrompt();
     return;
   }
-  if (page === "focus" && !modal.open) rerender();
+  if ((page === "focus"||page==="today") && !modal.open) rerender();
   refreshTime();
 }
 let todayKey = dateKey();
@@ -869,5 +894,6 @@ setInterval(() => {
   if (state.session && Date.now() >= state.session.end) endSession(true);
   refreshTime();
 }, 1000);
+fetchUsage();
 if (!state.setupComplete) startSetup(false);
 else {config();render();}

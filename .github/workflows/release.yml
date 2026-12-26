@@ -38,6 +38,8 @@ jobs:
           fi
       - name: Verify the Gradle wrapper, lint and build the release
         run: |
+          javac -d "$RUNNER_TEMP" app/src/main/java/app/closer/reader/ForegroundTime.java tools/ForegroundTimeTest.java
+          java -cp "$RUNNER_TEMP" app.closer.reader.ForegroundTimeTest
           echo '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
           ./gradlew --no-daemon :app:lintRelease :app:assembleRelease \
             -PcloserVersionName=${{ steps.version.outputs.version }} \

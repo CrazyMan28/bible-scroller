@@ -92,15 +92,21 @@ public final class PauseService extends AccessibilityService {
     private void leave(){
         settle();active=false;dismiss();current="";h.removeCallbacks(tick);
     }
+    private int cap(){
+        try{return Math.max(0,Math.min(1440,new org.json.JSONObject(apps.prefs.getString("budgets","{}")).optInt(current,0)));}
+        catch(org.json.JSONException invalid){return 0;}
+    }
     private long available(){
-        return Math.max(0,apps.prefs.getInt("minutes",60)*60000L-Usage.today(apps.prefs));
+        long shared=apps.prefs.getInt("minutes",60)*60000L-Usage.today(apps.prefs);
+        int max=cap();
+        return Math.max(0,max==0?shared:Math.min(shared,max*60000L-Usage.appToday(apps.prefs,current)));
     }
     private void settle(){
         if(!active)return;
         long now=SystemClock.elapsedRealtime();
         long elapsed=Math.max(0,Math.min(remaining,now-lastTick));
         remaining-=elapsed;lastTick=now;
-        Usage.record(apps.prefs,elapsed,fun);
+        Usage.record(apps.prefs,elapsed,fun,cap()>0?current:null);
     }
     private final Runnable tick=new Runnable(){
         public void run(){
@@ -128,8 +134,8 @@ public final class PauseService extends AccessibilityService {
         frame();
         label("CLOSER    /    "+apps.labels.getOrDefault(current,current),14);
         label(again?"Still here on purpose?":mixed?"What brings you here?":"Take a moment",26);
-        label(mixed?"Choose how long you need, then your intention. Only entertainment uses your allowance.":
-            (long)Math.ceil(available()/60000.0)+" entertainment minutes left today. Choose a check-in time.",16);
+        label((long)Math.ceil(available()/60000.0)+" entertainment minutes available here today."
+            +(mixed?" Faith, work and personal tasks stay free.":" Choose a check-in time."),16);
         LinearLayout times=new LinearLayout(this);
         times.setGravity(Gravity.CENTER);
         card.addView(times);
@@ -152,7 +158,9 @@ public final class PauseService extends AccessibilityService {
     private void limit(){
         frame();label("CLOSER    /    DAILY LIMIT",14);
         label("Time for a pause",26);
-        label("You’ve used today’s entertainment allowance. It refreshes at midnight.",16);
+        label(cap()>0&&Usage.appToday(apps.prefs,current)>=cap()*60000L?
+            "You’ve reached your limit for "+apps.labels.getOrDefault(current,current)+". It resets at midnight.":
+            "You’ve used today’s entertainment allowance. It refreshes at midnight.",16);
         int mode=apps.prefs.getInt("mode",1);
         if(mode!=2){
             Button b=choice("Take 5 more minutes",false,()->start(true,true));
@@ -171,6 +179,12 @@ public final class PauseService extends AccessibilityService {
         alternatives();show();
     }
     private void alternatives(){
+        if(!current.isEmpty()&&current.equals(apps.prefs.getString("planApp",""))){
+            choice("Read my Bible plan",false,()->{
+                leave();
+                startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("plan",true));
+            });
+        }
         choice("Read today’s verse",false,()->{
             leave();
             startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("daily",true));

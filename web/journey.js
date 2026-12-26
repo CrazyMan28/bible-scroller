@@ -1,0 +1,116 @@
+// A short reading and an original reflection for each day. All passages are offline.
+const plans=[
+ ["Draw near",[
+  ["PSA.63.1","What are you reaching for when you pick up your phone?"],
+  ["MAR.1.35","Where could you find a quiet moment to pray today?"],
+  ["MAT.6.6","Say one private prayer in your own words."],
+  ["JOH.15.5","Where do you need God’s help today?"],
+  ["PSA.119.105","Name one decision you want Scripture to guide."],
+  ["LUK.10.42","Which distraction could wait a few minutes?"],
+  ["JAM.4.8","Which habit helped you draw closer this week?"]]],
+ ["Meet Jesus in Mark",[
+  ["MAR.1.17","What does Jesus invite the fishermen to do?"],
+  ["MAR.2.5","What did the friends do to bring someone to Jesus?"],
+  ["MAR.3.35","Who does Jesus call family?"],
+  ["MAR.4.39","What changes when Jesus speaks to the storm?"],
+  ["MAR.5.34","How does Jesus speak to the woman who was healed?"],
+  ["MAR.6.31","Why does Jesus invite the disciples to rest?"],
+  ["MAR.7.15","What does Jesus say about what comes from within?"]]],
+ ["Make room for what matters",[
+  ["EPH.5.16","What would you like to make time for today?"],
+  ["PSA.90.12","What is one wise use of the next ten minutes?"],
+  ["PRO.4.23","How do the things you watch shape your thoughts?"],
+  ["PHI.4.8","Choose one good thing to think about when you feel like scrolling."],
+  ["MAT.6.21","Where does your attention go most easily?"],
+  ["GAL.5.23","Ask God for self-control in one specific moment."],
+  ["COL.3.2","What helped you look up from your screen this week?"]]],
+ ["A moment of peace",[
+  ["PSA.23.2","Picture a place where you can rest."],
+  ["MAT.11.28","Name one burden you want to bring to Jesus."],
+  ["JOH.14.27","Read slowly. Which words bring you comfort?"],
+  ["PHI.4.6","Turn one worry into a prayer."],
+  ["PSA.46.10","Put the phone down and sit quietly for a moment."],
+  ["ISA.26.3","What helps you return your thoughts to God?"],
+  ["1PE.5.7","What can you entrust to God today?"]]]
+];
+function planChoices(){
+ const options=[...new Set([...featuredApps(),...suggestedApps()])].filter(a=>ruleFor(a)!==0);
+ if(!options.some(a=>a.id===setup.appId))setup.appId=setup.appId===""?"":options[0]?.id||"";
+ const [title,days]=plans[setup.goal];
+ return `<div class="plan-preview"><small>YOUR FIRST WEEK</small><h2>${title}</h2>
+ <div class="week-pips">${days.map((_,i)=>`<span>${i+1}</span>`).join("")}</div>
+ <b>Day 1 · ${label(days[0][0])}</b><p>${days[0][1]}</p>
+ ${btn("planList","See all seven readings "+icon("right",16),"link")}</div>
+ <label class="plan-field">Offer a reading before I open
+ <select id="plan-app">${options.map(a=>`<option value="${esc(a.id)}" ${a.id===setup.appId?"selected":""}>${esc(a.name)}</option>`).join("")}
+ <option value="" ${!setup.appId?"selected":""}>Today screen only</option></select></label>
+ <label class="plan-field">Daily time with God
+ <select id="plan-time">${[2,5,10].map((n,i)=>`<option value="${n}" ${n===setup.readTime?"selected":""}>${n} min · ${["Read a verse","Read and reflect","Read a chapter and pray"][i]}</option>`).join("")}</select></label>`;
+}
+document.addEventListener("change",e=>{
+ if(setup?.step!==6)return;
+ if(e.target.id==="plan-app")setup.appId=e.target.value;
+ else if(e.target.id==="plan-time")setup.readTime=Number(e.target.value);
+ else return;
+ saveDraft();
+});
+function commitPlan(){
+ const {goal,appId,readTime}=setup;
+ const dates=state.plan?.goal===goal?state.plan.dates:[];
+ state.plan={goal,appId,appName:apps.find(a=>a.id===appId)?.name||"",readTime,dates};
+}
+function planList(){
+ const plan=setup||state.plan;
+ const [title,days]=plans[plan.goal];
+ const count=state.plan?.goal===plan.goal?state.plan.dates.length:0;
+ popup(title,days.map(([ref,prompt],i)=>setup?
+    `<div class="preview-day"><b>Day ${i+1} · ${label(ref)}</b><p>${esc(verse(ref))}</p><small>${prompt}</small></div>`:
+    btn("read:"+ref,`<span>${i<count?"✓":"Day "+(i+1)}</span> ${label(ref)}${icon("right",16)}`,"reading-row")
+ ).join("")+btn("close","Close","rest"));
+}
+function planIndex(){
+ const dates=state.plan.dates;
+ return Math.min(6,dates.length-(dates.includes(keyAt())?1:0));
+}
+function planCard(){
+ const p=state.plan,[title,days]=plans[p.goal],i=planIndex();
+ const complete=p.dates.length===7,done=p.dates.includes(keyAt());
+ const cue=p.appName?"Before "+esc(p.appName):"A quiet moment";
+ return `<section class="box plan-card"><div class="row"><small>${complete?"WEEK COMPLETE":done?"READ TODAY":"DAY "+(i+1)+" OF 7"} · ${p.readTime} MIN</small>${btn("planList","My week "+icon("right",16),"link")}</div>
+ <h2>${title}</h2><p>${complete?"Seven readings finished. You can revisit any passage or choose another goal.":cue+" · "+label(days[i][0])}</p>
+ <div class="week-pips">${days.map((_,n)=>`<span class="${n<p.dates.length?"finished":n===i?"now":""}">${n<p.dates.length?"✓":n+1}</span>`).join("")}</div>
+ <div class="row">${complete?btn("planAgain","Repeat this week","soft"):btn("plan",done?"Read again":"Start reading "+icon("next",17),"primary")}
+ ${btn("setup","Personalize","link")}</div></section>`;
+}
+function openPlan(){
+ if(setup){queuedPlan=true;return}
+ const p=state.plan;
+ go("reader",p?plans[p.goal][1][planIndex()][0]:daily());
+}
+function planReader(ref){
+ const p=state.plan;
+ if(!p)return "";
+ const i=planIndex(),[passage,prompt]=plans[p.goal][1][i];
+ if(!passage.startsWith(ref+"."))return "";
+ const done=p.dates.includes(keyAt())||p.dates.length>=7;
+ const practice=p.readTime===10?"Read this chapter, then pray.":p.readTime===5?"Read the surrounding verses, then reflect.":"Read this verse slowly.";
+ return `<section class="plan-note"><b>Day ${i+1} · ${label(passage)} · ${p.readTime} min</b><p>${practice} ${prompt}</p>
+ ${done?"<small>Reading complete ✓</small>":btn("planDone","Mark reading complete "+icon("check",16),"link")}</section>`;
+}
+function completePlanDay(){
+ const p=state.plan;
+ if(!p||p.dates.length>=7||p.dates.includes(keyAt()))return;
+ p.dates.push(keyAt());markRead();go("today");
+ notify(p.dates.length===7?"You finished your week.":"Reading saved. Your next passage is ready tomorrow.");
+}
+function restartPlan(){state.plan.dates=[];persist();rerender()}
+function review(){
+ const {goal,appId,readTime,mode,limit}=setup;
+ const selected=apps.find(a=>a.id===appId);
+ const limits=apps.filter(a=>setup.caps[a.id]&&ruleFor(a)!==0);
+ return `<div class="review"><div>${icon("bible")}<span><b>${plans[goal][0]}</b><small>${readTime} minutes a day · ${selected?"Before "+esc(selected.name):"On Today"}</small></span></div>
+ <div>${icon("clock")}<span><b>${limit} minutes of entertainment</b><small>${mode} · Resets at midnight</small></span></div>
+ ${limits.map(a=>`<div>${appBadge(a)}<span><b>${esc(a.name)}</b><small>${setup.caps[a.id]} minutes of entertainment a day</small></span></div>`).join("")}
+ <div>${icon("focus")}<span><b>${native?.enabled()?"App check-ins on":"App check-ins off"}</b><small>Shorts blocker ${native?.shortsEnabled()?"on":"off"} · Usage access ${hasUsage()?"on":"off"}</small></span></div></div>
+ ${native&&!native.enabled()?'<small>Limits are saved but stay inactive until you enable app check-ins.</small>':""}`;
+}

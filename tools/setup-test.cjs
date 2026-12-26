@@ -60,22 +60,53 @@ const url = pathToFileURL(resolve(__dirname, "../web/index.html")).href;
     await p.fill("#setup-limit","40");
     await next();
     await check(5);
+    await action("browseApps");
+    await p.fill("#app-query","ChatGPT");
+    await p.locator('#browse-results [data-act="tune:ChatGPT"]').click();
+    await action("setCap:15");
+    await action("saveApp:ChatGPT");
+    await next();
+    await check(6);
+    await p.selectOption("#plan-app","ChatGPT");
+    await p.selectOption("#plan-time","2");
+    await action("planList");
+    assert.equal(await p.locator(".preview-day").count(),7);
+    await action("close");
+    await next();
+    await check(7);
     for(const id of ["access","shorts"]){
       await action(id);
       assert.equal(await p.locator('[data-act="allow"]').count(),0);
       await action("close");
     }
     await next();
+    await check(8);
+    assert.match(await p.innerText(".review"),/ChatGPT/);
+    await next();
     await p.locator(".hero").waitFor();
     const state=await data();
     assert.deepEqual(state.profile,{hours:6,minutes:0,years:72,uses:[0,2],goal:1});
     assert.equal(state.mode,"Firm");
     assert.equal(state.limit,40);
+    assert.equal(state.caps.ChatGPT,15);
+    assert.equal(state.plan.readTime,2);
+    assert.equal(state.plan.appId,"ChatGPT");
     assert.equal(state.setupDraft,undefined);
     await p.reload();
-    await p.locator(".welcome-hint button").first().click();
+    await action("plan");
     await p.locator(".passage").waitFor();
-    assert.equal(await p.evaluate(()=>arg),"MAR.1");
+    assert.equal(await p.evaluate(()=>arg),"MAR.1.17");
+    assert(await p.evaluate(()=>plans.every(([,days])=>days.length===7&&days.every(([ref])=>!!verse(ref)))));
+    await action("planDone");
+    assert.equal((await data()).plan.dates.length,1);
+    await action("focus");
+    await action("test:ChatGPT");
+    await action("why:Entertainment");
+    await p.fill("#minutes","45");
+    await action("start");
+    const s=(await data()).session;
+    assert.equal(s.end-s.from,15*60000);
+    await action("end");
     await action("settings");
     await action("setup");
     await check(0);
@@ -94,7 +125,11 @@ const url = pathToFileURL(resolve(__dirname, "../web/index.html")).href;
         access(){this.launched=true}, enabled(){return !!this.on}, shortsEnabled(){return false},
         isDark(){return !!this.night}, animationsEnabled(){return false},
         configure(groups,limit,mode){this.rules=[groups,limit,mode]}, used(){return 0},
-        apps(){return "[]"}, report(){return "{}"}
+        usageAllowed(){return !!this.granted},usageSettings(){this.granted=true},
+        loadUsage(ticket){setTimeout(()=>receiveUsage(ticket,JSON.stringify({
+          today:3600000,days:5,average:15000000,apps:{yt:[300000,600000],chat:[10000,500000],music:[0,1000],game:[70000,200000]}
+        })),5)},
+        apps(){return JSON.stringify([{name:"ChatGPT",category:1,id:"chat"},{name:"YouTube",category:1,id:"yt"},{name:"Music",category:0,id:"music"},{name:"Game",category:2,id:"game"}])}, report(){return "{}"}
       };
     });
     await p.setViewportSize({width:320,height:640});
@@ -102,6 +137,12 @@ const url = pathToFileURL(resolve(__dirname, "../web/index.html")).href;
     await p.locator(".still canvas[data-art]").waitFor();
     await check(0);
     assert.equal(await p.locator("html").getAttribute("data-theme"),"light");
+    await action("usage");
+    await action("grantUsage");
+    await p.evaluate(()=>resumeApp());
+    await p.waitForSelector(".usage-offer");
+    assert.equal(await p.inputValue("#setup-hours"),"4");
+    assert.equal(await p.inputValue("#setup-minutes"),"10");
     await next();
     await check(1);
     await step("u1");
@@ -115,6 +156,11 @@ const url = pathToFileURL(resolve(__dirname, "../web/index.html")).href;
     assert.equal(await p.inputValue("#setup-limit"),"35");
     await next();
     await check(5);
+    assert.deepEqual(await p.locator(".app-bundle b").allTextContents(),["YouTube","ChatGPT","Game"]);
+    await next();
+    await check(6);
+    await next();
+    await check(7);
     await action("access");
     assert.equal(await p.evaluate(()=>!!Closer.launched),false);
     await action("allow");
@@ -126,6 +172,8 @@ const url = pathToFileURL(resolve(__dirname, "../web/index.html")).href;
     await action("shorts");
     await action("close");
     await p.evaluate(()=>openDailyVerse());
+    await next();
+    await check(8);
     await next();
     await p.locator(".passage").waitFor();
     assert(await p.evaluate(()=>arg===daily()));
