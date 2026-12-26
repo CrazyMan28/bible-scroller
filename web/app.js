@@ -157,6 +157,7 @@ function previous() {
     modal.close();
     return true;
   }
+  if (setup) return backSetup();
   if (historyStack.length) {
     let [route, a, y] = historyStack.pop();
     go(route, a, true);
@@ -173,6 +174,7 @@ function header(title, sub = "") {
   return `<div class="row heading"><div>${sub ? '<div class="eyebrow">' + sub + "</div>" : ""}<h1>${title}</h1></div>${btn("settings", icon("settings"), "circle", "Settings")}</div>`;
 }
 function render() {
+  if(setup)return;
   const selected = ["reader", "topic"].includes(page) ? "bible" : page;
   $("aside").innerHTML =
     brand +
@@ -219,6 +221,7 @@ function today() {
     <div class="ref">${label(ref)} <span>· &nbsp;WEB</span></div>
     ${btn("read:" + ref, "Read chapter " + icon("next", 18), "paper")}
   </section>
+  ${setupHint()}
   <div class="pair">
     <section class="box"><div class="row"><h2>${state.started ? "Continue reading" : "Start reading"}</h2>${btn("bible", icon("right", 20), "link", "Browse the Bible")}</div>
       ${btn("read:" + state.last, `<div class="thumb">${ill("mark")}</div><div class="grow"><strong>${caption}</strong><div class="muted">Chapter ${c} of ${Object.keys(scripture[b]).length}</div><div class="textlink">${state.started ? "Continue" : "Begin journey"} ${icon("next", 17)}</div></div>`, "journey")}
@@ -423,7 +426,7 @@ const examples = [
   ["Social media", 2],
 ];
 let apps = native
-  ? JSON.parse(native.apps())
+  ? []
   : examples.map(([name, category]) => ({ id: name, name, category }));
 const group = (a) => state.apps[a.id] ?? a.category;
 function config() {
@@ -523,6 +526,7 @@ function settings() {
   return (
     header("Settings", "Personal preferences") +
     `<section class="box options">
+ ${btn("setup","Personalize Closer"+icon("right"))}
  ${btn("font", "Reading size · " + state.size + " px" + icon("right"))}
  ${btn("widget", "Daily verse widget" + icon("right"))}
  ${btn("shorts", "Block YouTube Shorts" + icon("right"))}
@@ -664,6 +668,9 @@ function action(val, el) {
   const [cmd, id] = val.split(":");
   if (nav[cmd] || cmd === "settings" || cmd === "topic") return go(cmd, id);
   switch (cmd) {
+    case "setup":return startSetup(true);
+    case "welcome":return setupAction(id);
+    case "hideHint":state.hideHint=true;persist();return rerender();
     case "shorts":
       return shortsDialog();
     case "widget":
@@ -790,11 +797,11 @@ function action(val, el) {
     case "access":
       return popup(
         "Optional app check-ins",
-        `<p>Android Accessibility access lets Closer notice when you switch apps and display a timed check-in over selected apps.</p><p>Closer uses the app identifier and elapsed time locally. It does not read screen text or messages. Your choices stay on this device. You can turn access off in Android settings at any time.</p><p>Choose Closer under downloaded apps.</p>${btn("allow", "Open accessibility settings", "primary wide")}${btn("close", "Cancel", "rest")}`,
+        `<p>Android Accessibility access lets Closer notice when you switch apps and display a timed check-in over selected apps.</p><p>Closer uses the app identifier and elapsed time locally. It does not read screen text or messages. Your choices stay on this device. You can turn access off in Android settings at any time.</p><p>On Android, choose Closer check-ins under Installed apps or Downloaded apps.</p>${native ? btn("allow", "Open accessibility settings", "primary wide") : ""}${btn("close", native ? "Cancel" : "Close", "rest")}`,
       );
     case "allow":
       modal.close();
-      return native.access();
+      return native?.access();
     case "test":
       return intention(id);
     case "why":
@@ -842,6 +849,13 @@ document.addEventListener("change", (e) => {
   }
 });
 function resumeApp() {
+  matchAppearance();
+  if (setup) {
+    updatePermissionButtons();
+    // Android may finish binding the selected service just after onResume.
+    if (setup.step===5) setTimeout(updatePermissionButtons,1000);
+    return;
+  }
   if (page === "focus" && !modal.open) rerender();
   refreshTime();
 }
@@ -851,8 +865,9 @@ setInterval(() => {
     todayKey = dateKey();
     if (page === "today" || page === "focus") render();
   }
+  if (setup) return;
   if (state.session && Date.now() >= state.session.end) endSession(true);
   refreshTime();
 }, 1000);
-config();
-render();
+if (!state.setupComplete) startSetup(false);
+else {config();render();}

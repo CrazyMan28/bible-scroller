@@ -6,7 +6,9 @@ An offline Android Bible reader that helps you decide how you want to use your p
 
 ## Try the app
 
-Download **Closer-1.1-debug.apk** from the private GitHub release and open it on an Android 9 or newer device with an up-to-date Android System WebView. This is a debug-signed test build for personal use. It has not been published on Google Play.
+[Download Closer for Android](https://github.com/CrazyMan28/bible-scroller/releases/latest/download/Closer.apk) or visit the [latest release](https://github.com/CrazyMan28/bible-scroller/releases/latest) and select **Closer.apk** under Assets. You do not need a GitHub account. Open the APK on Android 9 or newer with an up-to-date Android System WebView.
+
+Install future public releases over the previous public build to keep your data. Older debug previews use a different app ID and signing key. They can stay installed, and their notes and settings remain in the preview. Enable check-ins in only one copy at a time.
 
 - **Today** offers a daily verse, its chapter, a guided starting point in Mark and four topics. The verse changes at local midnight.
 - **Bible** opens all 66 books. Search for a passage such as John 3:16 or a word. Tap a verse to bookmark it and add a private note. Use Aa to adjust reading size or the play button for device speech. An English voice must be installed.
@@ -14,6 +16,14 @@ Download **Closer-1.1-debug.apk** from the private GitHub release and open it on
 - **Screen time** lets you edit categories, change your free allowance and choose how strictly to handle the limit.
 
 Open [web/index.html](web/index.html) locally in a modern browser to preview the same reader. The browser has sample apps with **Try** buttons. It times sessions in the open tab and cannot intercept other programs. Phone and browser data are separate.
+
+## First launch in version 1.2
+
+Closer follows your phone's light or dark appearance. The first launch after installation or upgrade opens an optional setup. Return to it from **Settings → Personalize Closer**. Your answers and unfinished first-run progress stay on this device. You can skip setup and keep your previous settings.
+
+Enter your average daily phone time and activities. Closer estimates years of screen time by multiplying daily minutes by an example lifespan and dividing by 1,440. The default lifespan is 80 years and can be edited. Choose a goal for a suggestion on Today, then pick an entertainment allowance and reminder style. The final step explains both optional Android accessibility services separately. Each requires manual approval in Android settings. Reading works without either.
+
+An animated 3D chapel follows your progress. Reduced motion keeps the scene still, and devices without WebGL 2 use a painted landscape instead.
 
 ## Reading and screen time in version 1.1
 
@@ -36,15 +46,20 @@ The regular check-in service listens for window switches, uses app package names
 
 ## Build and test
 
+Every push to `main`, including a merged pull request, runs [Release Closer](.github/workflows/release.yml). The security checks, Chrome tests and Android lint must pass before publishing. Each successful run creates a release at its exact commit with `Closer.apk` and `Closer.apk.sha256`. The workflow run number supplies the patch version and increasing Android version code. Re-running a workflow keeps its version. Keep the workflow path stable to preserve the counter.
+
+Only the publishing job uses the `android-release` GitHub environment, restricted to `main`. It receives `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` and checks the signer fingerprint. Never commit the signing key or password. Keep a secure backup of both to preserve update compatibility.
+
 Use JDK 17, Android SDK platform 37.1 and Build Tools 36 with ANDROID_HOME set. Gradle is pinned in the wrapper. Run `node tools/widget-data.cjs` after changing the Bible text or daily selection to refresh the widget data.
 
 ```powershell
-.\gradlew.bat :app:assembleDebug
-npm install --no-save --no-package-lock playwright-core
-node tools/smoke.cjs
+npm ci
+npm run scene
+npm test
+.\gradlew.bat :app:assembleDebug :app:lintDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The browser test uses an isolated Chrome profile. It covers navigation, saved notes, search, timed sessions, allowance modes, persistence, day rollover and five screen widths.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The bundled scene is included in the app. Rebuild it after edits to `tools/chapel.js`. Browser tests use isolated Chrome profiles. They cover setup, theme changes, saved preferences, simulated Android permission responses, navigation, saved notes, search, timed sessions, allowance modes, persistence, day rollover and five screen widths.
 
 For a device check, activate check-ins on a test device, mark a browser as mixed and launch it. Select one minute of Entertainment. Wait for the check-in, open today's Scripture and verify one minute was charged. Repeat with a study session and verify the allowance remains unchanged. Open a useful app and verify it opens freely.
 
@@ -53,3 +68,5 @@ For a device check, activate check-ins on a test device, mark a browser as mixed
 [World English Bible Updated](https://ebible.org/bible/details.php?id=engwebp) from eBible.org is public domain. The bundled 66-book edition contains 1,189 chapters. The source's five empty verse entries are omitted without renumbering. Use `python tools/import_bible.py` to refresh it. Reading prompts are separate from Scripture.
 
 DM Sans and Source Serif 4 are distributed under their respective SIL Open Font Licenses in the web directory. Landscape illustrations are drawn locally in web/art.js.
+
+The chapel uses [Three.js](web/three-LICENSE.txt) under the MIT license.

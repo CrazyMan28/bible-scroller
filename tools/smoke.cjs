@@ -38,6 +38,7 @@ const assert = require("node:assert/strict");
       ),
     );
     await fits();
+    await click("welcome:skip");
     await p.locator(".hero .mark").click();
     await click("saved");
     await p.locator(".note").click();

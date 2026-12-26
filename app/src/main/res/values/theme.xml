@@ -2,13 +2,14 @@
   <string name="shorts_disclosure">Optional YouTube Shorts blocker. Android grants window access. Closer checks the official YouTube app for visible Shorts player elements and presses Back when one appears. It does not collect titles, messages or screenshots. Turn this service off here to stop blocking.</string>
   <string name="widget_heading">CLOSER   /   VERSE OF THE DAY</string>
   <string name="disclosure">Optional screen time reminders. Closer detects app switches by package name and displays intention prompts. It does not retrieve window contents. Activity totals stay on your phone. Disable this service at any time to stop check-ins.</string>
-  <style name="Closer" parent="android:style/Theme.Material.Light.NoActionBar">
+  <style name="CloserBase" parent="android:style/Theme.Material.Light.NoActionBar" />
+  <style name="Closer" parent="CloserBase">
     <item name="android:fontFamily">sans</item>
-    <item name="android:windowBackground">#F9F8F3</item>
-    <item name="android:colorAccent">#265749</item>
-    <item name="android:windowLightStatusBar">true</item>
-    <item name="android:windowLightNavigationBar">true</item>
-    <item name="android:statusBarColor">#F9F8F3</item>
-    <item name="android:navigationBarColor">#F9F8F3</item>
+    <item name="android:windowBackground">@color/surface</item>
+    <item name="android:colorAccent">@color/accent</item>
+    <item name="android:windowLightStatusBar">@bool/light_bars</item>
+    <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+    <item name="android:statusBarColor">@color/surface</item>
+    <item name="android:navigationBarColor">@color/surface</item>
   </style>
 </resources>

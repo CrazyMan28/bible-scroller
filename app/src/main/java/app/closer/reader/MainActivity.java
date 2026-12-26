@@ -3,6 +3,7 @@ package app.closer.reader;
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.*;
+import android.content.res.Configuration;
 import android.os.*;
 import android.provider.Settings;
 import android.speech.tts.*;
@@ -22,7 +23,7 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);
         catalog=new Catalog(this);
         web=new WebView(this);
-        web.setBackgroundColor(0xfff9f8f3);
+        applyAppearance();
         FrameLayout container=new FrameLayout(this);
         container.addView(web);
         if(Build.VERSION.SDK_INT>=30){
@@ -57,11 +58,32 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
           android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);
     }
+    private void applyAppearance(){
+        int surface=getColor(R.color.surface);
+        boolean light=getResources().getBoolean(R.bool.light_bars);
+        web.setBackgroundColor(surface);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(surface));
+        if(Build.VERSION.SDK_INT>=30){
+            WindowInsetsController bars=getWindow().getInsetsController();
+            int icons=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if(bars!=null)bars.setSystemBarsAppearance(light?icons:0,icons);
+        }else{
+            getWindow().setStatusBarColor(surface);
+            getWindow().setNavigationBarColor(surface);
+            getWindow().getDecorView().setSystemUiVisibility(light?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
+        }
+    }
+    @Override public void onConfigurationChanged(Configuration config){
+        super.onConfigurationChanged(config);
+        applyAppearance();
+        web.evaluateJavascript("window.matchAppearance?.()",null);
+        VerseWidget.update(this);
+    }
     private void finishAudio(){runOnUiThread(()->{if(web!=null)web.evaluateJavascript("hush()",null);});}
     private void openVerse(){
         if(getIntent().getBooleanExtra("daily",false)){
             getIntent().removeExtra("daily");
-            web.evaluateJavascript("go('reader',daily())",null);
+            web.evaluateJavascript("openDailyVerse()",null);
         }
     }
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);openVerse();}
@@ -79,6 +101,8 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
     private final class Bridge {
+        @JavascriptInterface public boolean isDark(){return !getResources().getBoolean(R.bool.light_bars);}
+        @JavascriptInterface public boolean animationsEnabled(){return android.animation.ValueAnimator.areAnimatorsEnabled();}
         @JavascriptInterface public String apps(){catalog.refresh(MainActivity.this);return catalog.asJson();}
         @JavascriptInterface public void configure(String groups,int limit,int mode){
             catalog.prefs.edit().putString("overrides",groups).putInt("minutes",Math.min(1440,Math.max(1,limit)))

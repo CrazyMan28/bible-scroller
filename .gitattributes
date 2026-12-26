@@ -1,0 +1,2 @@
+gradlew text eol=lf
+web/chapel.min.js -diff linguist-generated=true

@@ -5,6 +5,14 @@
 *.aab
 *.jks
 *.keystore
+*.p12
+*.dpapi
+*.xcconfig
+.env
+.env.*
+*service-account*.json
+*serviceAccount*.json
+google-services.json
 local.properties
 .idea/
 node_modules/

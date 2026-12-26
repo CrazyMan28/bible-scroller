@@ -1,0 +1,11 @@
+<resources>
+    <bool name="light_bars">false</bool>
+    <color name="surface">#101C1A</color>
+    <color name="ink">#EBF2E9</color>
+    <color name="accent">#A5DCC1</color>
+    <color name="on_accent">#143327</color>
+    <color name="soft">#263E36</color>
+    <color name="verse_start">#142823</color>
+    <color name="verse_end">#223F37</color>
+    <color name="gold">#FFDEA2</color>
+</resources>

@@ -1,0 +1,9 @@
+{
+"name":"closer-bible",
+"private":true,
+"scripts":{
+  "scene":"esbuild tools/chapel.js --bundle --minify --target=chrome95 --outfile=web/chapel.min.js --legal-comments=inline",
+  "test":"node tools/setup-test.cjs && node tools/smoke.cjs"
+},
+"devDependencies":{"esbuild":"0.28.2","three":"0.188.0","playwright-core":"1.66.1"}
+}

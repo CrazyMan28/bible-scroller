@@ -6,7 +6,7 @@
     <intent><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https"/></intent>
   </queries>
   <application android:theme="@style/Closer" android:label="Closer" android:icon="@drawable/icon" android:allowBackup="false" android:dataExtractionRules="@xml/extraction" android:usesCleartextTraffic="false">
-    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
+    <activity android:name=".MainActivity" android:configChanges="uiMode" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <service android:name=".PauseService" android:label="Closer check-ins" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

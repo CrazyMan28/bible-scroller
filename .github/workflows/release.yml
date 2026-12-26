@@ -1,0 +1,112 @@
+name: Release Closer
+
+# A merge, squash or rebase into main is already a push. Do not publish twice.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/security.yml
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      code: ${{ steps.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set the release version and Android version code
+        id: version
+        run: |
+          echo "version=1.2.$((GITHUB_RUN_NUMBER - 1))" >> "$GITHUB_OUTPUT"
+          echo "code=$((GITHUB_RUN_NUMBER + 3))" >> "$GITHUB_OUTPUT"
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
+      - name: Verify the Gradle wrapper, lint and build the release
+        run: |
+          echo '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
+          ./gradlew --no-daemon :app:lintRelease :app:assembleRelease \
+            -PcloserVersionName=${{ steps.version.outputs.version }} \
+            -PcloserVersionCode=${{ steps.version.outputs.code }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-android
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
+  publish:
+    needs: [checks, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: android-release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      CODE: ${{ needs.build.outputs.code }}
+    steps:
+      # Keep repository code and Gradle off the runner that holds the signing key.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-android
+      - name: Ensure Android signing tools are installed
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then sdkmanager "build-tools;36.0.0"; fi
+      - name: Sign and verify the installable APK
+        shell: bash
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          key="$RUNNER_TEMP/closer.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | tr -d '\r\n' | base64 --decode > "$key"
+          unset KEYSTORE
+          STORE_PASSWORD="$(printf '%s' "$STORE_PASSWORD" | tr -d '\r\n')"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias closer --ks-pass env:STORE_PASSWORD \
+            --out Closer.apk app-release-unsigned.apk
+          unset STORE_PASSWORD
+          "$tools/apksigner" verify --print-certs Closer.apk | tee cert.txt
+          grep -Fiq 'certificate SHA-256 digest: c8da74dd8c62e1ca3a1845d1e1787954d8e86925096a399406aca4b51680c1cf' cert.txt
+          "$tools/aapt2" dump badging Closer.apk > badging.txt
+          grep -F "name='app.closer.reader.publicapp' versionCode='$CODE' versionName='$VERSION'" badging.txt
+          if grep -q '^application-debuggable' badging.txt; then exit 1; fi
+          sha256sum Closer.apk > Closer.apk.sha256
+      - name: Publish the APK on the release for this push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" --json isDraft --jq '.isDraft' > draft.txt 2>/dev/null; then
+            test "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+            if grep -qx false draft.txt; then
+              echo "This push already has a release."
+              exit 0
+            fi
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Closer $VERSION" \
+              --notes "Download **Closer.apk** below on Android 9 or newer. No GitHub account is required. Future public builds update this installation. Older debug previews keep their own separate data.
+
+          Built from [$GITHUB_SHA](https://github.com/$GH_REPO/commit/$GITHUB_SHA). The optional SHA-256 file verifies the download."
+          fi
+          gh release upload "$tag" Closer.apk Closer.apk.sha256 --clobber
+          # A slower, older push must not displace the newest main build.
+          latest=false
+          if [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]; then latest=true; fi
+          gh release edit "$tag" --draft=false --latest="$latest"

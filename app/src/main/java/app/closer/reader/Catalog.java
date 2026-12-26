@@ -16,7 +16,6 @@ final class Catalog {
 
     Catalog(Context ctx) {
         prefs=ctx.getSharedPreferences("limits", Context.MODE_PRIVATE);
-        refresh(ctx);
     }
 
     void refresh(Context ctx) {

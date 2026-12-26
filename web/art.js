@@ -272,6 +272,6 @@ function paint(canvas) {
   paintings.set(k, copy);
 }
 function landscapes() {
-  document.querySelectorAll("canvas").forEach(paint);
+  document.querySelectorAll("canvas[data-art]").forEach(paint);
 }
 window.addEventListener("resize", landscapes);

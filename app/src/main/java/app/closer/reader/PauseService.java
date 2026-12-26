@@ -22,7 +22,26 @@ public final class PauseService extends AccessibilityService {
     private boolean active,fun,extra;
     private long lastTick,remaining;
     private int minutes=10;
-    private final int ink=0xff204538,green=0xff285848,light=0xffe2eee5;
+    @Override public void onConfigurationChanged(android.content.res.Configuration config){
+        super.onConfigurationChanged(config);
+        if(overlay!=null){
+            card.setBackground(bg(getColor(R.color.surface)));
+            refreshColors(card);
+        }
+    }
+    private void refreshColors(ViewGroup group){
+        for(int i=0;i<group.getChildCount();i++){
+            View v=group.getChildAt(i);
+            if(v instanceof ViewGroup)refreshColors((ViewGroup)v);
+            else if(v instanceof Button)colorButton((Button)v);
+            else if(v instanceof TextView)((TextView)v).setTextColor(getColor(R.color.ink));
+        }
+    }
+    private void colorButton(Button button){
+        boolean primary=Boolean.TRUE.equals(button.getTag());
+        button.setTextColor(getColor(primary?R.color.on_accent:R.color.ink));
+        button.setBackground(bg(getColor(primary?R.color.accent:R.color.soft)));
+    }
     private final BroadcastReceiver display=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){
             if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())){
@@ -35,6 +54,7 @@ public final class PauseService extends AccessibilityService {
     @Override protected void onServiceConnected(){
         super.onServiceConnected();
         apps=new Catalog(this);
+        apps.refresh(this);
         wm=getSystemService(WindowManager.class);
         ComponentName launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).resolveActivity(getPackageManager());
         if(launcher!=null)home=launcher.getPackageName();
@@ -162,7 +182,7 @@ public final class PauseService extends AccessibilityService {
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(17));return d;
     }
     private TextView text(String value,int size){
-        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(ink);
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(getColor(R.color.ink));
         if(size>20)t.setTypeface(Typeface.SERIF,Typeface.BOLD);
         t.setPadding(0,dp(5),0,dp(9));return t;
     }
@@ -170,7 +190,7 @@ public final class PauseService extends AccessibilityService {
     private Button makeButton(String s,boolean primary){
         Button b=new Button(this);
         b.setText(s);b.setAllCaps(false);b.setTextSize(16);
-        b.setTextColor(primary?Color.WHITE:ink);b.setBackground(bg(primary?green:light));
+        b.setTag(primary);colorButton(b);
         return b;
     }
     private Button choice(String title,boolean primary,Runnable handler){
@@ -185,7 +205,7 @@ public final class PauseService extends AccessibilityService {
         root.setBackgroundColor(0xdd152f2c);root.setPadding(dp(16),dp(25),dp(16),dp(25));
         ScrollView scroll=new ScrollView(this);
         card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(bg(0xfffaf9f3));card.setPadding(dp(20),dp(22),dp(20),dp(22));
+        card.setBackground(bg(getColor(R.color.surface)));card.setPadding(dp(20),dp(22),dp(20),dp(22));
         scroll.addView(card);
         root.addView(scroll,new FrameLayout.LayoutParams(Math.min(dp(410),getResources().getDisplayMetrics().widthPixels-dp(32)),-2,Gravity.CENTER));
         overlay=root;
