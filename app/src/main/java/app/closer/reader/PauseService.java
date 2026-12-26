@@ -140,13 +140,16 @@ public final class PauseService extends AccessibilityService {
         times.setGravity(Gravity.CENTER);
         card.addView(times);
         Button less=makeButton("−",false),more=makeButton("+",false);
-        TextView duration=text(minutes+" min",18);
+        less.setContentDescription(getString(R.string.shorter_session));
+        more.setContentDescription(getString(R.string.longer_session));
+        TextView duration=text(getString(R.string.duration_minutes,minutes),18);
+        duration.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         duration.setGravity(Gravity.CENTER);
         times.addView(less,dp(60),dp(48));
         times.addView(duration,new LinearLayout.LayoutParams(0,dp(52),1));
         times.addView(more,dp(60),dp(48));
-        less.setOnClickListener(v->{minutes=Math.max(1,minutes-(minutes>5?5:1));duration.setText(minutes+" min");});
-        more.setOnClickListener(v->{minutes=Math.min(180,minutes+(minutes<5?1:5));duration.setText(minutes+" min");});
+        less.setOnClickListener(v->{minutes=Math.max(1,minutes-(minutes>5?5:1));duration.setText(getString(R.string.duration_minutes,minutes));});
+        more.setOnClickListener(v->{minutes=Math.min(180,minutes+(minutes<5?1:5));duration.setText(getString(R.string.duration_minutes,minutes));});
         if(mixed){
             choice("Faith & worship",false,()->start(false,false));
             choice("Study or work",false,()->start(false,false));
@@ -163,15 +166,16 @@ public final class PauseService extends AccessibilityService {
             "You’ve used today’s entertainment allowance. It refreshes at midnight.",16);
         int mode=apps.prefs.getInt("mode",1);
         if(mode!=2){
-            Button b=choice("Take 5 more minutes",false,()->start(true,true));
+            Button b=choice(getString(R.string.extend_session),false,()->start(true,true));
             if(mode==1){
                 b.setEnabled(false);
                 h.post(new Runnable(){
                     int n=15;
                     public void run(){
                         if(!b.isAttachedToWindow())return;
-                        if(n==0){b.setText("Take 5 more minutes");b.setEnabled(true);return;}
-                        b.setText("Pause for "+(n--)+" seconds");h.postDelayed(this,1000);
+                        if(n==0){b.setText(R.string.extend_session);b.setEnabled(true);return;}
+                        b.setText(getResources().getQuantityString(R.plurals.pause_seconds,n,n));
+                        n--;h.postDelayed(this,1000);
                     }
                 });
             }

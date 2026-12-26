@@ -1,4 +1,12 @@
 <resources>
+  <string name="duration_minutes">%1$d min</string>
+  <string name="extend_session">Take 5 more minutes</string>
+  <string name="shorter_session">Decrease time</string>
+  <string name="longer_session">Increase time</string>
+  <plurals name="pause_seconds">
+    <item quantity="one">Pause for %1$d second</item>
+    <item quantity="other">Pause for %1$d seconds</item>
+  </plurals>
   <string name="shorts_disclosure">Optional YouTube Shorts blocker. Android grants window access. Closer checks the official YouTube app for visible Shorts player elements and presses Back when one appears. It does not collect titles, messages or screenshots. Turn this service off here to stop blocking.</string>
   <string name="widget_heading">CLOSER   /   VERSE OF THE DAY</string>
   <string name="disclosure">Optional screen time reminders. Closer detects app switches by package name and displays intention prompts. It does not retrieve window contents. Activity totals stay on your phone. Disable this service at any time to stop check-ins.</string>

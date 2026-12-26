@@ -50,6 +50,7 @@ final class PhoneTime {
             report.put("today",time.days[7]);
             report.put("days",time.recordedDays());
             report.put("average",time.dailyAverage());
+            report.put("timeline",new JSONArray(time.days));
             JSONObject rows=new JSONObject();
             for(Map.Entry<String,long[]> item:time.apps.entrySet()){
                 long[] durations=item.getValue();

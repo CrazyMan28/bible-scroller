@@ -107,6 +107,10 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
     private final class Bridge {
+        @JavascriptInterface public String versionName(){
+            try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+            catch(android.content.pm.PackageManager.NameNotFoundException e){return "";}
+        }
         @JavascriptInterface public boolean isDark(){return !getResources().getBoolean(R.bool.light_bars);}
         @JavascriptInterface public boolean animationsEnabled(){return android.animation.ValueAnimator.areAnimatorsEnabled();}
         @JavascriptInterface public String apps(){catalog.refresh(MainActivity.this);return catalog.asJson();}

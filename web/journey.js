@@ -33,19 +33,41 @@ const plans=[
   ["ISA.26.3","What helps you return your thoughts to God?"],
   ["1PE.5.7","What can you entrust to God today?"]]]
 ];
+function cueApps(){
+ return [...new Set([...featuredApps(),...suggestedApps()])].filter(a=>ruleFor(a)!==0);
+}
 function planChoices(){
- const options=[...new Set([...featuredApps(),...suggestedApps()])].filter(a=>ruleFor(a)!==0);
- if(!options.some(a=>a.id===setup.appId))setup.appId=setup.appId===""?"":options[0]?.id||"";
+ const options=cueApps();
+ if(setup.appId===undefined)setup.appId=options[0]?.id||"";
+ if(!options.some(a=>a.id===setup.appId))setup.appId="";
  const [title,days]=plans[setup.goal];
  return `<div class="plan-preview"><small>YOUR FIRST WEEK</small><h2>${title}</h2>
  <div class="week-pips">${days.map((_,i)=>`<span>${i+1}</span>`).join("")}</div>
  <b>Day 1 · ${label(days[0][0])}</b><p>${days[0][1]}</p>
  ${btn("planList","See all seven readings "+icon("right",16),"link")}</div>
- <label class="plan-field">Offer a reading before I open
- <select id="plan-app">${options.map(a=>`<option value="${esc(a.id)}" ${a.id===setup.appId?"selected":""}>${esc(a.name)}</option>`).join("")}
- <option value="" ${!setup.appId?"selected":""}>Today screen only</option></select></label>
+ ${planFields(options,setup)}`;
+}
+function planFields(options,selection){
+ const cue=options.some(a=>a.id===selection.appId)?selection.appId:"";
+ return `<label class="plan-field">Offer a reading before I open
+ <select id="plan-app">${options.map(a=>`<option value="${esc(a.id)}" ${a.id===cue?"selected":""}>${esc(a.name)}</option>`).join("")}
+ <option value="" ${!cue?"selected":""}>Today screen only</option></select></label>
  <label class="plan-field">Daily time with God
- <select id="plan-time">${[2,5,10].map((n,i)=>`<option value="${n}" ${n===setup.readTime?"selected":""}>${n} min · ${["Read a verse","Read and reflect","Read a chapter and pray"][i]}</option>`).join("")}</select></label>`;
+ <select id="plan-time">${[2,5,10].map((n,i)=>`<option value="${n}" ${n===selection.readTime?"selected":""}>${n} min · ${["Read a verse","Read and reflect","Read a chapter and pray"][i]}</option>`).join("")}</select></label>`;
+}
+function editPlan(){
+ loadApps();
+ popup("Your reading plan",`<label class="plan-field">Seven-day plan
+ <select id="reading-goal">${plans.map(([title],index)=>`<option value="${index}" ${state.plan.goal===index?"selected":""}>${title}</option>`).join("")}</select></label>
+ ${planFields(cueApps(),state.plan)}
+ <p>Each plan keeps its own progress. App reminders require check-ins.</p>
+ ${btn("savePlan","Save plan","primary wide")}${btn("close","Cancel","rest")}`);
+}
+function savePlan(){
+ const goal=Number($("#reading-goal").value);
+ commitPlan({goal,appId:$("#plan-app").value,readTime:Number($("#plan-time").value)});
+ if(state.profile)state.profile.goal=goal;
+ config();modal.close();rerender();notify("Reading plan updated");
 }
 document.addEventListener("change",e=>{
  if(setup?.step!==6)return;
@@ -54,18 +76,19 @@ document.addEventListener("change",e=>{
  else return;
  saveDraft();
 });
-function commitPlan(){
- const {goal,appId,readTime}=setup;
- const dates=state.plan?.goal===goal?state.plan.dates:[];
+function commitPlan({goal,appId,readTime}=setup){
+ state.planProgress??={};
+ if(state.plan)state.planProgress[state.plan.goal]=state.plan.dates;
+ const dates=state.planProgress[goal]||[];
  state.plan={goal,appId,appName:apps.find(a=>a.id===appId)?.name||"",readTime,dates};
 }
 function planList(){
  const plan=setup||state.plan;
  const [title,days]=plans[plan.goal];
- const count=state.plan?.goal===plan.goal?state.plan.dates.length:0;
+ const count=state.plan?.goal===plan.goal?state.plan.dates.length:state.planProgress?.[plan.goal]?.length||0;
  popup(title,days.map(([ref,prompt],i)=>setup?
     `<div class="preview-day"><b>Day ${i+1} · ${label(ref)}</b><p>${esc(verse(ref))}</p><small>${prompt}</small></div>`:
-    btn("read:"+ref,`<span>${i<count?"✓":"Day "+(i+1)}</span> ${label(ref)}${icon("right",16)}`,"reading-row")
+    btn("day:"+ref,`<span>${i<count?"✓":"Day "+(i+1)}</span> ${label(ref)}${icon("right",16)}`,"reading-row")
  ).join("")+btn("close","Close","rest"));
 }
 function planIndex(){
@@ -75,27 +98,12 @@ function planIndex(){
 function planCard(){
  const p=state.plan,[title,days]=plans[p.goal],i=planIndex();
  const complete=p.dates.length===7,done=p.dates.includes(keyAt());
- const cue=p.appName?"Before "+esc(p.appName):"A quiet moment";
+ const cue=p.appName&&state.apps[p.appId]!==0&&(!native||native.enabled())?"Before "+esc(p.appName):"A quiet moment";
  return `<section class="box plan-card"><div class="row"><small>${complete?"WEEK COMPLETE":done?"READ TODAY":"DAY "+(i+1)+" OF 7"} · ${p.readTime} MIN</small>${btn("planList","My week "+icon("right",16),"link")}</div>
  <h2>${title}</h2><p>${complete?"Seven readings finished. You can revisit any passage or choose another goal.":cue+" · "+label(days[i][0])}</p>
  <div class="week-pips">${days.map((_,n)=>`<span class="${n<p.dates.length?"finished":n===i?"now":""}">${n<p.dates.length?"✓":n+1}</span>`).join("")}</div>
  <div class="row">${complete?btn("planAgain","Repeat this week","soft"):btn("plan",done?"Read again":"Start reading "+icon("next",17),"primary")}
- ${btn("setup","Personalize","link")}</div></section>`;
-}
-function openPlan(){
- if(setup){queuedPlan=true;return}
- const p=state.plan;
- go("reader",p?plans[p.goal][1][planIndex()][0]:daily());
-}
-function planReader(ref){
- const p=state.plan;
- if(!p)return "";
- const i=planIndex(),[passage,prompt]=plans[p.goal][1][i];
- if(!passage.startsWith(ref+"."))return "";
- const done=p.dates.includes(keyAt())||p.dates.length>=7;
- const practice=p.readTime===10?"Read this chapter, then pray.":p.readTime===5?"Read the surrounding verses, then reflect.":"Read this verse slowly.";
- return `<section class="plan-note"><b>Day ${i+1} · ${label(passage)} · ${p.readTime} min</b><p>${practice} ${prompt}</p>
- ${done?"<small>Reading complete ✓</small>":btn("planDone","Mark reading complete "+icon("check",16),"link")}</section>`;
+ ${btn("editPlan","Edit plan","link")}</div></section>`;
 }
 function completePlanDay(){
  const p=state.plan;
@@ -103,7 +111,10 @@ function completePlanDay(){
  p.dates.push(keyAt());markRead();go("today");
  notify(p.dates.length===7?"You finished your week.":"Reading saved. Your next passage is ready tomorrow.");
 }
-function restartPlan(){state.plan.dates=[];persist();rerender()}
+function restartPlan(){
+ popup("Repeat these readings?",`<p>This resets the seven checkmarks in this plan. Your reading streak, notes and saved verses will stay.</p>
+ ${btn("repeatWeek","Repeat week","primary wide")}${btn("close","Cancel","rest")}`);
+}
 function review(){
  const {goal,appId,readTime,mode,limit}=setup;
  const selected=apps.find(a=>a.id===appId);

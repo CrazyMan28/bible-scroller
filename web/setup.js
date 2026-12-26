@@ -25,7 +25,7 @@ const questions=[
 function openDailyVerse(){if(setup)queuedVerse=true;else go("reader",daily());}
 function startSetup(editing){
  hush();
- const draft=editing?null:state.setupDraft;
+ const draft=state.setupDraft;
  setup={step:0,hours:3,minutes:30,years:80,uses:[],goal:null,
   readTime:state.plan?.readTime||5,appId:state.plan?.appId,
   rules:{...state.apps},caps:{...state.caps},
@@ -61,7 +61,7 @@ function startSetup(editing){
  }
 }
 function saveDraft(){
- if(!setup.editing){state.setupDraft={...setup};persist()}
+ state.setupDraft={...setup};persist();
 }
 function setupChoice(id,title,sub,on,ico){
  return `<button class="pick" data-act="welcome:${id}" aria-pressed="${on}">${ico?icon(ico,22):''}<span>${title}${sub?'<small>'+sub+'</small>':''}</span><i>${icon("check",16)}</i></button>`;

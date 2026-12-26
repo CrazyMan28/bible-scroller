@@ -5,7 +5,8 @@ function paint(canvas) {
   const w = Math.round(canvas.clientWidth),
     h = Math.round(canvas.clientHeight);
   if (!w || !h) return;
-  const k = [kind, w, h].join();
+  const moonlit = kind==="lake" && document.documentElement.dataset.theme==="dark";
+  const k = [kind, w, h, moonlit].join();
   if (canvas.dataset.key === k) return;
   canvas.dataset.key = k;
   const ratio = Math.min(2, devicePixelRatio || 1);
@@ -20,7 +21,10 @@ function paint(canvas) {
   let seed = kind.charCodeAt(0) * 947;
   const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const palette = {
-    lake: [
+    lake: moonlit?[
+      "#101c37","#284765","#80a5ac","#55788d",
+      "#385979","#203e56","#132f3d","#0d2332"
+    ]:[
       "#71999e",
       "#f9c285",
       "#ffebbb",
@@ -85,7 +89,7 @@ function paint(canvas) {
     small = w < 570,
     horizon = hero ? 0.655 : 0.72;
   const sx = w * (hero ? (small ? 0.78 : 0.735) : 0.7),
-    sy = h * (hero ? (small ? 0.44 : 0.332) : 0.32);
+    sy = h * (moonlit ? 0.286 : hero ? (small ? 0.44 : 0.332) : 0.32);
   function grad(y1, y2, ...colors) {
     let g = c.createLinearGradient(0, y1, 0, y2);
     colors.forEach((col, i) => g.addColorStop(i / (colors.length - 1), col));
@@ -100,9 +104,9 @@ function paint(canvas) {
   c.fillStyle = grad(0, h * 0.6, palette[0], palette[1], palette[2]);
   c.fillRect(0, 0, w, h);
   let glow = c.createRadialGradient(sx, sy, 0, sx, sy, h * 0.62);
-  glow.addColorStop(0, "#fff5c9fa");
-  glow.addColorStop(0.32, "#ffdb8a95");
-  glow.addColorStop(1, "#ffd38800");
+  glow.addColorStop(0, moonlit?"#c9e8fcbb":"#fff5c9fa");
+  glow.addColorStop(0.32, moonlit?"#96c1f642":"#ffdb8a95");
+  glow.addColorStop(1, moonlit?"#86adf000":"#ffd38800");
   c.fillStyle = glow;
   c.fillRect(0, 0, w, h);
   for (let i = 0; i < 100; i++) {
@@ -119,7 +123,13 @@ function paint(canvas) {
     );
     c.fill();
   }
-  disk(sx, sy, h * (hero ? 0.082 : 0.124), "#fff7d6");
+  if(moonlit){
+    for(let i=0;i<Math.round(w*.31);i++){
+      const x=r()*w,y=r()*h*.53,size=r();
+      if(Math.hypot(x-sx,y-sy)>h*.095)disk(x,y,.3+size*.85,size>.91?"#f4f7ecdd":"#e8fcff73");
+    }
+    disk(sx,sy,Math.min(w*.07,h*.066),"#f6f6de");
+  }else disk(sx, sy, h * (hero ? 0.082 : 0.124), "#fff7d6");
   const water = h * horizon;
   const furthest = hero ? 4 : 6;
   function pine(x, y, size, col) {
@@ -179,7 +189,7 @@ function paint(canvas) {
       }
   }
   if (hero) {
-    c.fillStyle = grad(water, h, "#efc085", "#92a190", "#476f69");
+    c.fillStyle = moonlit?grad(water,h,"#729bb2","#345c73","#10293b"):grad(water, h, "#efc085", "#92a190", "#476f69");
     c.fillRect(0, water, w, h - water);
     for (let i = 0; i < 1650; i++) {
       const x = r() * w,
@@ -187,10 +197,10 @@ function paint(canvas) {
         a = Math.abs(x - sx) / h;
       c.fillStyle =
         a < 0.05 + r() * 0.2
-          ? "#ffefb995"
+          ? moonlit?"#cceaff9d":"#ffefb995"
           : r() > 0.5
             ? "#173e4036"
-            : "#fff1be48";
+            : moonlit?"#b6daff23":"#fff1be48";
       c.fillRect(x, water + y, 1 + r() * w * 0.047, 0.25 + r() * 1.2);
     }
     for (let side of [0, 1])
@@ -220,7 +230,7 @@ function paint(canvas) {
     for (let x = w * 0.89; x < w + 25; x += 10)
       pine(x, h + 15, (x / w - 0.86) * (2 + r() * 3.8) * h, "#0e3030");
   }
-  for (let i = 0; i < (hero ? 6 : 3); i++) {
+  for (let i = 0; !moonlit && i < (hero ? 6 : 3); i++) {
     let x = sx + (i % 2 ? 1 : -1) * (0.09 + r() * 0.13) * w,
       y = (0.12 + r() * 0.22) * h,
       a = h * (0.009 + r() * 0.016);
@@ -275,3 +285,4 @@ function landscapes() {
   document.querySelectorAll("canvas[data-art]").forEach(paint);
 }
 window.addEventListener("resize", landscapes);
+window.addEventListener("closer-theme",landscapes);

@@ -26,7 +26,8 @@ function receiveUsage(id,raw){
   if(setup.step===5)$("#app-picks").innerHTML=appPicks();
   if(setup.step===7)updatePermissionButtons();
  }else if(page==="focus"){
-   $("#phone-summary").innerHTML=phoneSummary();
+   if($("#phone-summary"))$("#phone-summary").innerHTML=phoneSummary();
+   if($("#phone-week"))$("#phone-week").innerHTML=phoneWeek();
    refreshAppRows();
  }else if(page==="today"&&$("#phone-today"))$("#phone-today").textContent=phoneToday();
 }
@@ -133,7 +134,7 @@ function categoryInfo(cat){
  return ["Opens freely, without check-ins.","Choose an intention each time. Faith, study and personal tasks stay free.","A check-in starts an entertainment session."][cat];
 }
 function refreshAppRows(){
- if($("#apps"))$("#apps").innerHTML=appList($("#filter")?.value||"");
+ if($("#apps"))$("#apps").innerHTML=appList(appSearch);
 }
 function saveApp(id){
  const cat=Number($("#app-kind").value),input=$("#app-cap");
@@ -159,4 +160,49 @@ function previewLeft(id){
  sync();
  const cap=state.caps[id];
  return cap?Math.min(left(),Math.max(0,cap*60000-(state.spent[id]||0))):left();
+}
+
+let balanceSection="summary",appSearch="",cappedOnly=false;
+function selectBalance(id){
+ balanceSection=id;
+ render();
+ scrollTo(0,0);
+}
+function phoneWeek(){
+ if(!Array.isArray(snapshot?.timeline)||reportWeek)return "";
+ const week=snapshot.timeline.slice(-7);
+ const max=Math.max(...week,1);
+ return `<section class="box phone-week"><div class="row"><h2>Time in apps</h2>${icon("focus")}</div>
+ <small>Past seven days, including today</small>
+ <div class="column-chart">${week.map((ms,index)=>{
+   const day=new Date(keyAt(index-6)+"T12:00:00").toLocaleDateString("en",{weekday:"short"});
+   return `<button data-act="inspectTime:${index}" aria-pressed="${index===6}" aria-label="${day}, ${ms?span(ms):"no data"}"><i><span style="height:${ms?Math.max(3,100*ms/max):0}%"></span></i>${day}</button>`;
+ }).join("")}</div>
+ <div id="inspect-day" class="row" aria-live="polite">${inspectDay(6)}</div>
+ <p>Estimated from Android activity. Missing days are left blank.</p></section>`;
+}
+function inspectDay(i){
+ const when=new Date(keyAt(i-6)+"T12:00:00").toLocaleDateString("en",{weekday:"long",month:"short",day:"numeric"});
+ const ms=snapshot.timeline.slice(-7)[i];
+ return `<span>${when}</span><b>${ms?span(ms):"No data"}</b>`;
+}
+function focus(){
+ loadApps();
+ const headerBlock=header("Screen time","Daily balance")+
+  switcher([["summary","Overview"],["apps","App limits"],["week","Weekly"]],balanceSection,"balance","Screen time views")+
+  '<div id="active"></div>';
+ if(balanceSection==="week")return headerBlock+'<div id="phone-week">'+phoneWeek()+'</div>'+weekly();
+ const on=native?.enabled();
+ const service=native?`<section class="panel info service-banner"><div class="row"><span>${icon(on?"check":"focus",19)} ${on?"Check-ins on":"Check-ins off"}</span>${btn("access",on?"Manage":"Set up","link")}</div>${on?"":"<small>Turn on check-ins to apply limits outside Closer.</small>"}</section>`:
+   '<section class="panel info service-banner"><b>Desktop preview</b><small>Use Try under App limits to test a timed session. Keep this tab open for check-ins.</small></section>';
+ if(balanceSection==="apps")return headerBlock+service+`<h2 class="section-title">Your apps</h2>
+ <p>Tap a name to set an entertainment limit. Useful apps open freely. Mixed apps ask your intention first.</p>
+ ${searchField("filter","Find an app",appSearch)}
+ ${switcher([["all","All apps"],["capped","With limits"]],cappedOnly?"capped":"all","appFilter","Filter apps")}
+ <section class="box" id="apps">${appList(appSearch)}</section>${btn("reset","Restore suggested categories","rest")}`;
+ return headerBlock+`<section class="box allowance">
+ <div class="journey"><div class="ring"><div>${icon("focus",30)}</div></div><div class="grow"><h2 class="remaining"></h2><div class="muted">${state.limit} min of entertainment per day</div></div>${btn("budget","Edit","soft")}</div>
+ <div class="line"></div><div class="row"><h3>Accountability</h3>${btn("mode",state.mode+icon("down",16),"soft")}</div>
+ <p>${["Take five extra minutes after a reminder.","Pause for 15 seconds before taking extra time.","Stop when the allowance runs out."][modes.indexOf(state.mode)]} Resets at midnight.</p></section>
+ ${service}<div id="phone-summary">${phoneSummary()}</div>${controls()}`;
 }

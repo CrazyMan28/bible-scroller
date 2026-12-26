@@ -31,6 +31,10 @@ function markRead() {
   if (!state.read.includes(keyAt())) state.read.push(keyAt());
   persist();
 }
+function streakLink(){
+  const days=stats().current;
+  return btn("streak",icon("calendar",16)+(days?days+(days===1?" day":" days"):"Reading log"),"streak-link","Reading streak, "+days+" days");
+}
 function streakPanel() {
   const { current, longest, days } = stats();
   const chips = Array.from({ length: 7 }, (_, i) => {
@@ -111,7 +115,7 @@ function weekly() {
         `<div class="barrow"><span>${format(r.date, { weekday: "short" })}</span><div class="track"><i style="width:${(100 * r.task) / max}%"></i><i style="width:${(100 * r.fun) / max}%"></i></div><b>${span(r.total)}</b></div>`,
     )
     .join("");
-  return `<section class="box weekly"><div class="row"><h2>Weekly report</h2>${btn("report", "Details " + icon("right", 16), "link")}</div>
+  return `<section class="box weekly"><div class="row"><h2>Timed sessions</h2>${btn("report", "Details " + icon("right", 16), "link")}</div>
  <div class="row period">${reportWeek < 3 ? btn("older", icon("back", 17), "circle", "Earlier week") : "<span></span>"}<b>${title}</b>${reportWeek ? btn("newer", icon("right", 17), "circle", "Later week") : "<span></span>"}</div>
  <strong>${span(sum("total"))} tracked</strong>
  <div class="legend"><span>Purposeful · ${span(sum("task"))}</span><span>Entertainment · ${span(sum("fun"))}</span></div>

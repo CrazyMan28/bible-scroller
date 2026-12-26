@@ -82,7 +82,8 @@ const brand = `<div class="brand"><img alt="" src="mark.svg">Closer</div>`;
 const modal = $("dialog");
 function popup(title, html) {
   if (modal.querySelector("#toast")) document.body.appendChild($("#toast"));
-  modal.innerHTML = `<div class="row"><h2>${title}</h2>${btn("close", icon("x"), "circle", "Close")}</div>${html}`;
+  modal.setAttribute("aria-labelledby","dialog-title");
+  modal.innerHTML = `<div class="row"><h2 id="dialog-title">${title}</h2>${btn("close", icon("x"), "circle", "Close")}</div>${html}`;
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
@@ -143,6 +144,10 @@ let page = "today",
   duration = 10,
   playing = false;
 function go(route, value = "", back = false) {
+  if(page==="reader")recordPlace();
+  clearTimeout(searchTimer);
+  if($("#query"))searchState.text=$("#query").value;
+  if(!back&&route==="bible"&&page==="bible")searchState={text:"",section:"all",shown:20};
   if (modal.open) modal.close();
   if (!back) {
     if (nav[route]) historyStack = [];
@@ -156,10 +161,11 @@ function go(route, value = "", back = false) {
 }
 function previous() {
   if (modal.open) {
-    modal.close();
+    closeDialog();
     return true;
   }
   if (setup) return backSetup();
+  if(page==="focus"&&balanceSection!=="summary"){selectBalance("summary");return true;}
   if (historyStack.length) {
     let [route, a, y] = historyStack.pop();
     go(route, a, true);
@@ -177,7 +183,8 @@ function header(title, sub = "") {
 }
 function render() {
   if(setup)return;
-  const selected = ["reader", "topic"].includes(page) ? "bible" : page;
+  document.body.dataset.page=page;
+  const selected = ["reader", "topic"].includes(page) ? "bible" : page==="devotion"?"today":page;
   $("aside").innerHTML =
     brand +
     `<nav>${Object.entries(nav)
@@ -191,12 +198,15 @@ function render() {
       "settings " + (page === "settings" ? "current" : ""),
     );
   $("main").innerHTML =
-    `<div class="mobile row">${brand}${btn("settings", icon("settings"), "circle", "Settings")}</div>` +
-    { today, bible, reader, topic, focus, saved, settings }[page]();
+    `<div class="mobile row">${brand}<div class="row">${page==="today"?streakLink():""}${page==="settings"?btn("back",icon("x"),"circle","Close settings"):btn("settings", icon("settings"), "circle", "Settings")}</div></div>` +
+    { today, bible, reader, devotion, topic, focus, saved, settings }[page]();
+  $("aside .current")?.setAttribute("aria-current","page");
+  if(page==="bible"&&searchState.text.trim())searchText(false);
   landscapes();
   refreshTime();
   if (page === "reader" && arg.split(".")[2])
     $(".passage .target")?.scrollIntoView({ block: "center" });
+  if(page==="reader"||page==="devotion")requestAnimationFrame(readingProgress);
 }
 const saveBtn = (ref) =>
   btn(
@@ -226,7 +236,7 @@ function today() {
   ${state.plan?planCard():setupHint()}
   <div class="pair">
     <section class="box"><div class="row"><h2>${state.started ? "Continue reading" : "Start reading"}</h2>${btn("bible", icon("right", 20), "link", "Browse the Bible")}</div>
-      ${btn("read:" + state.last, `<div class="thumb">${ill("mark")}</div><div class="grow"><strong>${caption}</strong><div class="muted">Chapter ${c} of ${Object.keys(scripture[b]).length}</div><div class="textlink">${state.started ? "Continue" : "Begin journey"} ${icon("next", 17)}</div></div>`, "journey")}
+      ${btn("read:" + resumeRef(), `<div class="thumb">${ill("mark")}</div><div class="grow"><strong>${caption}</strong><div class="muted">Chapter ${c}${resumeRef()===state.last?" of "+Object.keys(scripture[b]).length:" · Verse "+resumeRef().split(".")[2]}</div><div class="textlink">${state.started ? "Continue" : "Begin journey"} ${icon("next", 17)}</div></div>`, "journey")}
     </section>
     <section class="box"><div class="row"><h2>Screen time</h2>${btn("focus", icon("right", 20), "link", "Screen time settings")}</div>
       ${btn("focus", `<div class="ring"><div>${icon("focus", 30)}</div></div><div class="grow"><strong class="remaining"></strong><div class="muted">Daily entertainment · ${state.limit} min</div><div id="phone-today">${phoneToday()}</div><div class="textlink">Manage limits ${icon("next", 17)}</div></div>`, "journey")}
@@ -263,97 +273,6 @@ function topic() {
     refs.map((ref) => verseCard(ref)).join("")
   );
 }
-function saved() {
-  const refs = Object.keys(state.saved).reverse();
-  return (
-    header("Saved verses", refs.length + " bookmarks") +
-    (refs.length
-      ? refs.map((ref) => verseCard(ref, true)).join("")
-      : `<section class="box empty">${icon("saved", 38)}<h2>Keep verses close</h2><p>Tap a verse while reading to save it or write a private note.</p>${btn("bible", "Open Bible", "primary")}</section>`)
-  );
-}
-function bible() {
-  return (
-    header("Bible", "World English Bible · 66 books") +
-    `<label class="search">${icon("search")}<input id="query" placeholder="Search a word, book or verse" type="search" aria-label="Search the Bible"></label>
- <div id="matches">${library()}</div>`
-  );
-}
-function library() {
-  return (
-    btn(
-      "read:" + state.last,
-      icon("bible") + "Continue at " + label(state.last) + icon("next"),
-      "panel",
-    ) +
-    (state.last.startsWith("MAR.")
-      ? ""
-      : btn(
-          "read:" + (state.mark || "MAR.1"),
-          icon("leaf") +
-            "Guided reading · " +
-            label(state.mark || "MAR.1") +
-            icon("next"),
-          "panel",
-        )) +
-    ["Old Testament", "New Testament"]
-      .map(
-        (s, i) =>
-          `<h2 class="section-title">${s}</h2><div class="books">${books
-            .slice(i ? 39 : 0, i ? 66 : 39)
-            .map((b) => btn("chapters:" + b, book(b) + icon("right", 15)))
-            .join("")}</div>`,
-      )
-      .join("")
-  );
-}
-let searchTimer,
-  results = [];
-function searchText() {
-  let q = $("#query").value.trim().toLowerCase(),
-    out = $("#matches");
-  if (!q) {
-    out.innerHTML = library();
-    return;
-  }
-  let match = q.match(/^(.+?)\s*(\d+)(?::(\d+))?$/);
-  const list = books.filter((b) =>
-    [b.toLowerCase(), book(b).toLowerCase(), b === "PSA" ? "psalm" : ""].some(
-      (n) => n.startsWith(match ? match[1].trim() : q),
-    ),
-  );
-  let links = list
-    .map((b) => {
-      const id = match ? [b, match[2], match[3]].filter(Boolean).join(".") : b;
-      return match
-        ? scripture[b][match[2]] && verse(id)
-          ? btn("read:" + id, label(id), "primary")
-          : ""
-        : btn("chapters:" + b, book(b), "soft");
-    })
-    .join("");
-  results = [];
-  if (q.length > 1 && !match)
-    for (let b of books)
-      for (let c in scripture[b])
-        for (let v in scripture[b][c]) {
-          if (scripture[b][c][v].toLowerCase().includes(q))
-            results.push([b, c, v].join("."));
-        }
-  out.innerHTML = `<div class="wrap">${links}</div>${results.length ? "<p>" + results.length + ' verses</p><div id="found"></div>' : links ? "" : "<p>Try a book, a word or a reference like John 3:16.</p>"}`;
-  if (results.length) more();
-}
-function more() {
-  $("#found button.more")?.remove();
-  $("#found").insertAdjacentHTML(
-    "beforeend",
-    results
-      .splice(0, 20)
-      .map((x) => verseCard(x))
-      .join("") +
-      (results.length ? btn("more", "More verses", "soft more") : ""),
-  );
-}
 function chapters(b) {
   popup(
     book(b),
@@ -379,36 +298,6 @@ function adjacent(b, c, by) {
       : null;
   if (!scripture[b][n]) return i < 65 ? books[i + 1] + ".1" : null;
   return b + "." + n;
-}
-function reader() {
-  const [b, c, v] = arg.split("."),
-    ref = b + "." + c,
-    prev = adjacent(b, c, -1),
-    next = adjacent(b, c, 1);
-  state.started = true;
-  state.last = ref;
-  if (b === "MAR") state.mark = ref;
-  persist();
-  return `<article><div class="row toolbar">${btn("back", icon("back"), "circle", "Go back")}${btn("chapters:" + b, label(ref) + icon("down", 16), "chapter")}
- <div class="row">${btn("font", "Aa", "circle", "Reading size")}${btn("listen", icon("play", 18), "circle listen", "Read aloud")}</div></div>
- <div class="eyebrow">World English Bible</div><h1>${book(b)} ${c}</h1>
- ${planReader(ref)}
- ${b === "MAR" ? `<details open><summary>Reading guide</summary>${guidance[c - 1]}</details>` : ""}
- <div class="passage" style="font-size:${state.size}px">${Object.entries(
-   verse(ref),
- )
-   .map(([n, t]) =>
-     btn(
-       "note:" + ref + "." + n,
-       "<sup>" + n + "</sup>" + esc(t) + " ",
-       (n === v ? "target " : "") +
-         (state.saved[ref + "." + n] ? "highlight" : ""),
-     ),
-   )
-   .join("")}</div>
- <p class="muted">Tap a verse to save it or add a note.</p>
- <div class="row">${prev ? btn("read:" + prev, icon("back", 18) + "Previous", "soft") : ""}${btn("finish:" + (next || ""), next ? "Next chapter " + icon("next", 17) : "Finish reading", "primary")}</div>
- ${btn("rest", icon("leaf", 18) + "Pause and pray", "rest")}</article>`;
 }
 
 const groups = ["Useful", "Mixed use", "Distracting"];
@@ -477,6 +366,7 @@ function used() {
 }
 const left = () => Math.max(0, state.limit * 60000 - used());
 function refreshTime() {
+  if(!state.session&&page!=="today"&&page!=="focus")return;
   let remain = left();
   document
     .querySelectorAll(".remaining")
@@ -495,9 +385,10 @@ function refreshTime() {
 function appList(filter = "") {
   return (
     apps
-      .filter((a) => a.name.toLowerCase().includes(filter.toLowerCase()))
+      .filter((a) => a.name.toLowerCase().includes(filter.toLowerCase())&&(!cappedOnly||state.caps[a.id]))
       .sort(
         (a, b) =>
+          Number(!!state.caps[b.id])-Number(!!state.caps[a.id]) ||
           (group(b) % 2) - (group(a) % 2) ||
           group(b) - group(a) ||
           a.name.localeCompare(b.name),
@@ -509,25 +400,7 @@ function appList(filter = "") {
  <select aria-label="Category for ${esc(a.name)}" data-id="${esc(a.id)}">${groups.map((g, i) => `<option value="${i}" ${group(a) === i ? "selected" : ""}>${g}</option>`).join("")}</select>
  ${native ? "" : btn("test:" + a.id, "Try", "link")}</div>`,
       )
-      .join("") || "<p>No matching apps.</p>"
-  );
-}
-function focus() {
-  const on = native?.enabled();
-  loadApps();
-  return (
-    header("Screen time", "Daily balance") +
-    `<div id="phone-summary">${phoneSummary()}</div><section class="box">
- <div class="journey"><div class="ring"><div>${icon("focus", 30)}</div></div><div class="grow"><h2 class="remaining"></h2><div class="muted">Of ${state.limit} free entertainment minutes today</div></div>${btn("budget", "Edit", "soft")}</div>
- <div class="line"></div><div class="row"><h3>Accountability</h3>${btn("mode", state.mode + icon("down", 16), "soft")}</div>
- <p>${["Allow extra time after a reminder.", "Pause for 15 seconds before taking extra time.", "Stop entertainment when your allowance runs out."][modes.indexOf(state.mode)]} Your allowance resets at midnight.</p></section>
- <div id="active"></div>
- <section class="panel info">${native ? `<div class="row"><b>App check-ins are ${on ? "on" : "off"}</b>${btn("access", on ? "Manage" : "Set up", "primary")}</div>${on ? "Your rules apply when you switch apps." : "Enable optional Android access to use your rules outside Closer."}` : "<b>Desktop preview</b>Use Try to run a timed session here. Phone controls are available in the Android app. Keep this tab open for check-ins."}</section>
- ${weekly()}${controls()}
- <h2 class="section-title">App categories</h2>
- <p>Tap an app to set a daily entertainment limit. Useful apps open freely. Mixed apps ask your intention. Distracting apps use your entertainment allowance.</p>
- ${native ? `<label class="search">${icon("search")}<input id="filter" placeholder="Find an installed app" type="search"></label>` : ""}
- <section class="box" id="apps">${appList()}</section>${btn("reset", "Restore suggested categories", "rest")}`
+      .join("") || `<p>${cappedOnly&&!filter?"No individual limits yet. Select All apps, then tap an app name.":"No matching apps."}</p>`
   );
 }
 function settings() {
@@ -535,13 +408,13 @@ function settings() {
     header("Settings", "Personal preferences") +
     `<section class="box options">
  ${btn("setup","Personalize Closer"+icon("right"))}
- ${btn("font", "Reading size · " + state.size + " px" + icon("right"))}
+ ${btn("font", "Reading preferences · " + state.size + " px" + icon("right"))}
  ${btn("widget", "Daily verse widget" + icon("right"))}
  ${btn("shorts", "Block YouTube Shorts" + icon("right"))}
  ${btn("budget", "Entertainment · " + state.limit + " min a day" + icon("right"))}
  ${btn("mode", "Accountability · " + state.mode + icon("right"))}
- ${btn("focus", "App categories and check-ins" + icon("right"))}
- </section><section class="box"><h2>About Closer</h2><p>The complete World English Bible Updated (WEB), public domain, from eBible.org. All 66 books are available offline. Reading guides are separate reflections.</p>
+ ${btn("focus:apps", "App limits and check-ins" + icon("right"))}
+ </section><section class="box"><div class="row"><h2>About Closer</h2><span class="version">${native?.versionName?.()?esc(native.versionName()):"Preview"}</span></div><p>The complete World English Bible Updated (WEB), public domain, from eBible.org. All 66 books are available offline. Reading guides are separate reflections.</p>
  <p>Your notes, bookmarks, reading progress and limits stay on this device. No account is required. Read aloud uses your device’s speech engine.</p><p>Typefaces · DM Sans and Source Serif 4</p></section>`
   );
 }
@@ -634,11 +507,14 @@ function hush() {
     else window.speechSynthesis?.cancel();
   }
   playing = false;
-  if ($(".listen")) $(".listen").innerHTML = icon("play", 18);
+  if ($(".listen")) {
+    $(".listen").innerHTML = icon("play", 18);
+    $(".listen").setAttribute("aria-label","Read aloud");
+  }
 }
 function listen() {
   if (playing) return hush();
-  const text = Object.values(verse(state.last)).join(" ");
+  const text = Array.from(document.querySelectorAll(".verse-line span"), el=>el.textContent).join(" ");
   if (native) {
     if (!native.speak(text))
       return notify("Install an English speech voice to listen.");
@@ -658,6 +534,7 @@ function listen() {
   } else return notify("Read aloud is unavailable on this device.");
   playing = true;
   $(".listen").innerHTML = icon("stop", 17);
+  $(".listen").setAttribute("aria-label","Stop audio");
 }
 function rerender() {
   const y = scrollY;
@@ -669,12 +546,23 @@ function bookmark(ref, remove, note = "") {
   else state.saved[ref] = { note };
   persist();
   modal.close();
-  if (page === "bible" && $("#query").value) searchText();
+  if (page === "bible" && $("#query").value) searchText(false);
   else rerender();
   notify(remove ? "Bookmark removed" : "Saved to your verses");
 }
 function action(val, el) {
   const [cmd, id] = val.split(":");
+  if(cmd==="balance")return selectBalance(id);
+  if(cmd==="inspectTime"){
+    document.querySelectorAll(".column-chart button").forEach(b=>b.setAttribute("aria-pressed",String(b===el)));
+    $("#inspect-day").innerHTML=inspectDay(Number(id));return;
+  }
+  if(cmd==="appFilter"){cappedOnly=id==="capped";return rerender();}
+  if(cmd==="focus"){
+    balanceSection=id||"summary";
+    if(page!=="focus"){appSearch="";cappedOnly=false;reportWeek=0;}
+    fetchUsage();
+  }
   if (nav[cmd] || cmd === "settings" || cmd === "topic") return go(cmd, id);
   switch (cmd) {
     case "setup":return startSetup(true);
@@ -687,9 +575,13 @@ function action(val, el) {
     case "setCap":$("#app-cap").value=id||"";return;
     case "saveApp":return saveApp(id);
     case "plan":return openPlan();
+    case "day":return go("devotion",id);
     case "planList":return planList();
     case "planDone":return completePlanDay();
     case "planAgain":return restartPlan();
+    case "repeatWeek":state.plan.dates=[];persist();modal.close();return rerender();
+    case "editPlan":return editPlan();
+    case "savePlan":return savePlan();
     case "welcome":return setupAction(id);
     case "hideHint":state.hideHint=true;persist();return rerender();
     case "shorts":
@@ -725,12 +617,16 @@ function action(val, el) {
     case "back":
       return previous();
     case "close":
-      return modal.close();
+      return closeDialog();
+    case "discardNote":return modal.close();
+    case "keepNote":return editNote(id,unsavedNote);
+    case "saveDraftNote":return bookmark(id,false,unsavedNote.trim());
     case "more":
       return more();
     case "chapters":
       return chapters(id);
     case "save":
+      if($("#private-note")&&$("#private-note").value!==(state.saved[id]?.note||""))return closeDialog();
       if (state.saved[id]?.note)
         return popup(
           "Remove this verse?",
@@ -739,11 +635,7 @@ function action(val, el) {
       return bookmark(id, !!state.saved[id]);
     case "remove":
       return bookmark(id, true);
-    case "note":
-      return popup(
-        label(id),
-        `<p class="scripture">${esc(verse(id))}</p><textarea aria-label="Private note" placeholder="Add a private note (optional)">${esc(state.saved[id]?.note || "")}</textarea>${btn("store:" + id, "Save verse", "primary wide")}${state.saved[id] ? btn("save:" + id, "Remove bookmark", "rest") : ""}`,
-      );
+    case "note":return editNote(id);
     case "store":
       return bookmark(id, false, $("textarea").value.trim());
     case "finish":
@@ -764,19 +656,12 @@ function action(val, el) {
       );
     case "listen":
       return listen();
-    case "font":
-      return popup(
-        "Reading size",
-        `<div class="row">${btn("resize:-2", icon("minus"), "soft", "Smaller")}<span id="sz">${state.size} px</span>${btn("resize:2", icon("plus"), "soft", "Larger")}</div><p class="scripture" id="sample" style="font-size:${state.size}px">${esc(verse("PSA.23.2"))}</p>`,
-      );
-    case "resize":
-      state.size = Math.min(36, Math.max(15, state.size + Number(id)));
-      persist();
-      $("#sz").textContent = state.size + " px";
-      $("#sample").style.fontSize = state.size + "px";
-      if ($(".passage")) $(".passage").style.fontSize = state.size + "px";
-      if (page === "settings") rerender();
-      return;
+    case "font":return readingPreferences();
+    case "resize":return changeType(Number(id));
+    case "spacing":return changeType(0,Number(id));
+    case "shelf":return selectShelf(id);
+    case "allSaved":savedState.text="";savedState.notes=false;return rerender();
+    case "savedFilter":savedState.notes=id==="notes";return rerender();
     case "budget":
       return popup(
         "Daily entertainment",
@@ -809,12 +694,13 @@ function action(val, el) {
     case "reset":
       return popup(
         "Restore categories?",
-        `<p>Your category edits will be replaced with suggestions.</p>${btn("restore", "Restore suggestions", "primary wide")}`,
+        `<p>This removes individual limits and resets app categories. Your shared allowance and Bible plan stay in place.</p>${btn("restore", "Restore suggestions", "primary wide")}${btn("close","Cancel","rest")}`,
       );
     case "restore":
       endSession();
       state.apps = {};
       state.caps = {};
+      cappedOnly=false;appSearch="";
       break;
     case "access":
       return popup(
@@ -852,7 +738,7 @@ document.addEventListener("click", (e) => {
   if (el) action(el.dataset.act, el);
 });
 document.addEventListener("input", (e) => {
-  if (e.target.id === "filter") $("#apps").innerHTML = appList(e.target.value);
+  if (e.target.id === "filter") {appSearch=e.target.value;refreshAppRows();}
   if (e.target.id === "query") {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
@@ -867,7 +753,7 @@ document.addEventListener("change", (e) => {
     state.apps[id] = Number(e.target.value);
     if(!state.apps[id])delete state.caps[id];
     config();
-    $("#apps").innerHTML = appList($("#filter")?.value || "");
+    refreshAppRows();
     notify("Category updated");
   }
 });
@@ -888,12 +774,13 @@ let todayKey = dateKey();
 setInterval(() => {
   if (todayKey !== dateKey()) {
     todayKey = dateKey();
-    if (page === "today" || page === "focus") render();
+    fetchUsage();
+    if (!modal.open&&(page === "today" || page === "focus"||page==="devotion")) rerender();
   }
   if (setup) return;
-  if (state.session && Date.now() >= state.session.end) endSession(true);
+  if (state.session && Date.now() >= state.session.end && !modal.open) endSession(true);
   refreshTime();
 }, 1000);
 fetchUsage();
-if (!state.setupComplete) startSetup(false);
+if (!state.setupComplete||state.setupDraft) startSetup(!!state.setupDraft?.editing);
 else {config();render();}

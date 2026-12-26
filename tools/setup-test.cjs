@@ -100,6 +100,7 @@ const url = pathToFileURL(resolve(__dirname, "../web/index.html")).href;
     await action("planDone");
     assert.equal((await data()).plan.dates.length,1);
     await action("focus");
+    await action("balance:apps");
     await action("test:ChatGPT");
     await action("why:Entertainment");
     await p.fill("#minutes","45");
