@@ -13,5 +13,18 @@
       <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
       <meta-data android:name="android.accessibilityservice" android:resource="@xml/checkins"/>
     </service>
+    <service android:name=".ShortsService" android:label="Closer Shorts blocker" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+      <meta-data android:name="android.accessibilityservice" android:resource="@xml/shorts"/>
+    </service>
+    <receiver android:name=".VerseWidget" android:label="Closer · Daily verse" android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+        <action android:name="android.intent.action.DATE_CHANGED"/>
+        <action android:name="android.intent.action.TIME_SET"/>
+        <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/verse_widget"/>
+    </receiver>
   </application>
 </manifest>

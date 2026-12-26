@@ -64,6 +64,26 @@ const assert = require("node:assert/strict");
     await ok(".passage");
     await fits();
     await click("today");
+    await ok(".streak");
+    assert.equal(await p.evaluate(() => stats().current), 1);
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const s = stats([-6, -5, -4, -2, -1, -1].map((n) => keyAt(n)));
+        return [s.current, s.longest, stats([keyAt(-2)]).current];
+      }),
+      [2, 3, 0],
+    );
+    await click("streak");
+    await click("undoRead");
+    await click("log");
+    await p.reload();
+    assert.equal(await p.evaluate(() => stats().days.length), 1);
+    await click("widget");
+    assert.equal(
+      await p.innerText(".widgetDemo p"),
+      await p.evaluate(() => verse(daily())),
+    );
+    await click("close");
     await click("topic:peace");
     await ok(".result");
     await click("bible");
@@ -85,6 +105,12 @@ const assert = require("node:assert/strict");
     await ok("dialog[open] .choices");
     await click("close");
     assert.equal(await p.evaluate(() => used()), 0);
+    await click("shorts");
+    await ok("dialog[open]");
+    await click("close");
+    await click("older");
+    await click("newer");
+    assert.equal(await p.locator(".barrow").count(), 7);
     await click("test:Games");
     await click("start");
     await p.evaluate(() => {
@@ -92,10 +118,14 @@ const assert = require("node:assert/strict");
       state.session.end = Date.now() - 1;
     });
     await ok("[data-act=extra]");
+    assert(await p.evaluate(() => state.records[keyAt()].fun >= 60000));
     assert(await p.isDisabled("[data-act=extra]"));
     await click("close");
     await click("mode");
     await click("set:Firm");
+    await click("report");
+    await ok(".reportTable");
+    await click("close");
     await click("test:Games");
     await click("start");
     assert.equal(await p.locator("[data-act=extra]").count(), 0);

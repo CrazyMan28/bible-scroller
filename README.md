@@ -6,7 +6,7 @@ An offline Android Bible reader that helps you decide how you want to use your p
 
 ## Try the app
 
-Download **Closer-debug.apk** from the private GitHub release and open it on an Android 9 or newer device with an up-to-date Android System WebView. This is a debug-signed test build for personal use. It has not been published on Google Play.
+Download **Closer-1.1-debug.apk** from the private GitHub release and open it on an Android 9 or newer device with an up-to-date Android System WebView. This is a debug-signed test build for personal use. It has not been published on Google Play.
 
 - **Today** offers a daily verse, its chapter, a guided starting point in Mark and four topics. The verse changes at local midnight.
 - **Bible** opens all 66 books. Search for a passage such as John 3:16 or a word. Tap a verse to bookmark it and add a private note. Use Aa to adjust reading size or the play button for device speech. An English voice must be installed.
@@ -15,11 +15,18 @@ Download **Closer-debug.apk** from the private GitHub release and open it on an 
 
 Open [web/index.html](web/index.html) locally in a modern browser to preview the same reader. The browser has sample apps with **Try** buttons. It times sessions in the open tab and cannot intercept other programs. Phone and browser data are separate.
 
+## Reading and screen time in version 1.1
+
+- **Reading streaks.** Finish a chapter, pause to pray in the reader or tap **I read today** on Today. Each local date counts once. Tap the streak to see your best streak or undo a mistaken entry.
+- **Weekly report.** Screen time shows the most recent seven days with three earlier weeks available. Tap **Details** for daily totals. Only sessions timed by Closer count. The report stores entertainment and purposeful time locally. There is no attempt to reconstruct untracked days.
+- **Daily verse widget.** In Settings select **Daily verse widget**, or add Closer through your Android launcher's Widgets menu. Tap to open the day's passage. Resize the widget if a verse is cut short. Android schedules the refresh, which can be delayed in battery saving mode.
+- **YouTube Shorts.** This separate optional accessibility service requests window access. It checks visible player view IDs in the official YouTube app and sends Back when it recognizes Shorts. The feature is experimental. YouTube versions can change the view IDs. No video titles, page text or images are recorded. To leave longer videos unrestricted, set YouTube to Useful. Disable **Closer Shorts blocker** in Android Accessibility settings to stop the feature. Browser playback is unaffected.
+
 ## Optional Android check-ins
 
 Go to **Screen time → Set up**. Review the local disclosure. If you want the prompts, enable **Closer check-ins** in Android Accessibility settings. This is a sensitive permission. You can disable it at any time. If the device restricts this setting for sideloaded apps, the Bible still works without it.
 
-The service listens for window switches, uses app package names and elapsed time, and draws a temporary prompt. It does not request access to window content, screenshots, messages or typed text. Closer requests no internet permission. Device speech is handled by your selected text-to-speech engine.
+The regular check-in service listens for window switches, uses app package names and elapsed time, and draws a temporary prompt. It works independently of the Shorts service and does not request window content. Closer requests no internet permission. Device speech is handled by your selected text-to-speech engine.
 
 - Useful apps open freely. Essentials and messaging are suggested as useful.
 - Mixed apps such as browsers and YouTube ask for a duration and purpose. Faith, study and personal tasks do not deduct minutes. Entertainment does.
@@ -29,7 +36,7 @@ The service listens for window switches, uses app package names and elapsed time
 
 ## Build and test
 
-Use JDK 17, Android SDK platform 37.1 and Build Tools 36 with ANDROID_HOME set. Gradle is pinned in the wrapper.
+Use JDK 17, Android SDK platform 37.1 and Build Tools 36 with ANDROID_HOME set. Gradle is pinned in the wrapper. Run `node tools/widget-data.cjs` after changing the Bible text or daily selection to refresh the widget data.
 
 ```powershell
 .\gradlew.bat :app:assembleDebug

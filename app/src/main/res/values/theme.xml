@@ -1,4 +1,6 @@
 <resources>
+  <string name="shorts_disclosure">Optional YouTube Shorts blocker. Android grants window access. Closer checks the official YouTube app for visible Shorts player elements and presses Back when one appears. It does not collect titles, messages or screenshots. Turn this service off here to stop blocking.</string>
+  <string name="widget_heading">CLOSER   /   VERSE OF THE DAY</string>
   <string name="disclosure">Optional screen time reminders. Closer detects app switches by package name and displays intention prompts. It does not retrieve window contents. Activity totals stay on your phone. Disable this service at any time to stop check-ins.</string>
   <style name="Closer" parent="android:style/Theme.Material.Light.NoActionBar">
     <item name="android:fontFamily">sans</item>

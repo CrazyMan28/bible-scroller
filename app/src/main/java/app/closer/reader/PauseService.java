@@ -9,8 +9,6 @@ import android.os.*;
 import android.view.*;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.*;
-import java.time.*;
-import java.util.*;
 
 /** Observes window transitions only. No screen content or usage history is read. */
 public final class PauseService extends AccessibilityService {
@@ -74,23 +72,15 @@ public final class PauseService extends AccessibilityService {
     private void leave(){
         settle();active=false;dismiss();current="";h.removeCallbacks(tick);
     }
-    static long used(SharedPreferences prefs){
-        return prefs.getLong("day",0)==LocalDate.now().toEpochDay()?prefs.getLong("used",0):0;
-    }
     private long available(){
-        return Math.max(0,apps.prefs.getInt("minutes",60)*60000L-used(apps.prefs));
+        return Math.max(0,apps.prefs.getInt("minutes",60)*60000L-Usage.today(apps.prefs));
     }
     private void settle(){
         if(!active)return;
         long now=SystemClock.elapsedRealtime();
         long elapsed=Math.max(0,Math.min(remaining,now-lastTick));
         remaining-=elapsed;lastTick=now;
-        if(fun&&elapsed>0){
-            LocalDate date=LocalDate.now();
-            long sinceMidnight=System.currentTimeMillis()-date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            long delta=Math.min(elapsed,Math.max(0,sinceMidnight));
-            apps.prefs.edit().putLong("day",date.toEpochDay()).putLong("used",used(apps.prefs)+delta).apply();
-        }
+        Usage.record(apps.prefs,elapsed,fun);
     }
     private final Runnable tick=new Runnable(){
         public void run(){

@@ -1,0 +1,120 @@
+.streak,
+.weekly,
+.specials {
+  margin: 20px 0;
+}
+.streak .row:last-child {
+  color: var(--green);
+  font-size: 14px;
+  min-height: 36px;
+}
+.seven {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+  margin: 18px 0 10px;
+}
+.day {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+.day span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: clamp(28px, 8vw, 42px);
+  aspect-ratio: 1;
+  background: #eff1eb;
+  font-weight: 600;
+  font-size: 14px;
+}
+.day:last-child span {
+  outline: 1px solid var(--green);
+  outline-offset: 2px;
+}
+.day .hit {
+  background: var(--green);
+  color: white;
+}
+.period {
+  margin: 14px 0;
+  display: grid;
+  grid-template-columns: 42px 1fr 42px;
+  text-align: center;
+}
+.weekly strong {
+  font: 600 24px var(--serif);
+}
+.legend {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  margin: 12px 0 18px;
+  font-size: 14px;
+}
+.legend span:before {
+  display: inline-block;
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.legend span:first-child:before,
+.track i:first-child {
+  background: #387766;
+}
+.legend span:last-child:before,
+.track i:last-child {
+  background: #dba455;
+}
+.barrow {
+  display: grid;
+  grid-template-columns: 40px 1fr 78px;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  margin: 10px 0;
+}
+.barrow b {
+  text-align: right;
+}
+.track {
+  display: flex;
+  border-radius: 8px;
+  background: #eff1eb;
+  height: 13px;
+  overflow: hidden;
+}
+.specials .line {
+  margin-top: 16px;
+}
+.reportTable {
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+  border-collapse: collapse;
+}
+.reportTable td,
+.reportTable th {
+  padding: 9px 3px;
+  border-bottom: 1px solid var(--line);
+}
+.widgetDemo {
+  background: linear-gradient(105deg, #123532, #356959);
+  color: #e4ede2;
+  border-radius: 20px;
+  padding: 22px;
+  font-size: 14px;
+}
+.widgetDemo p {
+  color: #fffdf5;
+  font: 400 20px/1.35 var(--serif);
+}
+.widgetDemo small {
+  color: #ffdea2;
+  font-weight: 600;
+  letter-spacing: 1px;
+}

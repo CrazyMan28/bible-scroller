@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical" android:background="@drawable/verse_bg"
+    android:paddingVertical="10dp" android:paddingHorizontal="16dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#FFDEA2" android:textSize="11sp" android:letterSpacing=".09" android:textStyle="bold"
+        android:text="@string/widget_heading"/>
+    <TextView android:id="@+id/passage" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:gravity="center_vertical" android:textColor="#FFFDF5" android:fontFamily="serif"
+        android:textSize="17sp" android:ellipsize="end" android:maxLines="8"/>
+    <TextView android:id="@+id/reference" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#E4EDE2" android:textSize="13sp" android:textStyle="bold"/>
+</LinearLayout>

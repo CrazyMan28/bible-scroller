@@ -35,14 +35,14 @@ const state = {
   ...JSON.parse(localStorage.getItem("closer") || "{}"),
 };
 const persist = () => localStorage.setItem("closer", JSON.stringify(state));
-const dateKey = () => new Date().toLocaleDateString("sv-SE");
+const dateKey = () => keyAt();
 function daily() {
   const today = new Date(),
     d =
       Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) /
       86400000;
   const refs =
-    "PSA.46.10 MAT.11.28 PRO.3.5 PSA.23.2 JOH.14.27 PHI.4.13 1PE.5.7 PSA.119.105 MAT.5.9 1CO.16.14 ISA.40.31 PSA.27.1 JOS.1.9 JOH.15.12 MAT.6.33 PSA.56.3 ROM.12.12 LAM.3.23 MAT.5.16 GAL.5.22 PSA.34.8 JOH.8.12 HEB.11.1 1JO.4.19 JER.29.11 ROM.15.13 PSA.118.24 ISA.41.10 MAT.7.7 JAS.1.5 COL.3.14 PSA.121.2 EPH.4.32 PSA.55.22 ROM.8.28 PHI.4.6".split(
+    "PSA.46.10 MAT.11.28 PRO.3.5 PSA.23.2 JOH.14.27 PHI.4.13 1PE.5.7 PSA.119.105 MAT.5.9 1CO.16.14 ISA.40.31 PSA.27.1 JOS.1.9 JOH.15.12 MAT.6.33 PSA.56.3 ROM.12.12 LAM.3.23 MAT.5.16 GAL.5.22 PSA.34.8 JOH.8.12 HEB.11.1 1JO.4.19 JER.29.11 ROM.15.13 PSA.118.24 ISA.41.10 MAT.7.7 JAM.1.5 COL.3.14 PSA.121.2 EPH.4.32 PSA.55.22 ROM.8.28 PHI.4.6".split(
       " ",
     );
   return refs[(d + refs.length - 4) % refs.length];
@@ -227,7 +227,9 @@ function today() {
       ${btn("focus", `<div class="ring"><div>${icon("focus", 30)}</div></div><div class="grow"><strong class="remaining"></strong><div class="muted">Daily entertainment · ${state.limit} min</div><div class="textlink">Manage limits ${icon("next", 17)}</div></div>`, "journey")}
     </section>
   </div>
-  <h2 class="section-title">Explore by topic</h2>${topicCards()}`;
+  ${streakPanel()}
+  <h2 class="section-title">Explore by topic</h2>${topicCards()}
+  ${btn("widget", icon("plus", 16) + "Daily verse widget", "rest")}`;
 }
 function topicCards() {
   return (
@@ -437,11 +439,16 @@ function sync() {
   if (state.day !== dateKey()) {
     state.day = dateKey();
     state.used = 0;
-    if (state.session)
-      state.session.from = Math.max(
-        state.session.from,
-        new Date().setHours(0, 0, 0, 0),
-      );
+    if (state.session) {
+      const midnight = new Date().setHours(0, 0, 0, 0);
+      if (state.session.from < midnight) {
+        addSession({
+          ...state.session,
+          end: Math.min(midnight, state.session.end),
+        });
+        state.session.from = midnight;
+      }
+    }
     persist();
   }
 }
@@ -505,6 +512,7 @@ function focus() {
  <p>${["Allow extra time after a reminder.", "Pause for 15 seconds before taking extra time.", "Stop entertainment when your allowance runs out."][modes.indexOf(state.mode)]} Your allowance resets at midnight.</p></section>
  <div id="active"></div>
  <section class="panel info">${native ? `<div class="row"><b>App check-ins are ${on ? "on" : "off"}</b>${btn("access", on ? "Manage" : "Set up", "primary")}</div>${on ? "Your rules apply when you switch apps." : "Enable optional Android access to use your rules outside Closer."}` : "<b>Desktop preview</b>Use Try to run a timed session here. Phone controls are available in the Android app. Keep this tab open for check-ins."}</section>
+ ${weekly()}${controls()}
  <h2 class="section-title">App categories</h2>
  <p>Useful apps open freely. Mixed apps ask what you’re here for. Distracting apps use your entertainment allowance.</p>
  ${native ? `<label class="search">${icon("search")}<input id="filter" placeholder="Find an installed app" type="search"></label>` : ""}
@@ -516,6 +524,8 @@ function settings() {
     header("Settings", "Personal preferences") +
     `<section class="box options">
  ${btn("font", "Reading size · " + state.size + " px" + icon("right"))}
+ ${btn("widget", "Daily verse widget" + icon("right"))}
+ ${btn("shorts", "Block YouTube Shorts" + icon("right"))}
  ${btn("budget", "Entertainment · " + state.limit + " min a day" + icon("right"))}
  ${btn("mode", "Accountability · " + state.mode + icon("right"))}
  ${btn("focus", "App categories and check-ins" + icon("right"))}
@@ -592,6 +602,7 @@ function endSession(check = false) {
   sync();
   let s = state.session;
   if (!s) return;
+  addSession(s);
   if (s.fun) state.used += Math.max(0, Math.min(Date.now(), s.end) - s.from);
   delete state.session;
   persist();
@@ -653,6 +664,34 @@ function action(val, el) {
   const [cmd, id] = val.split(":");
   if (nav[cmd] || cmd === "settings" || cmd === "topic") return go(cmd, id);
   switch (cmd) {
+    case "shorts":
+      return shortsDialog();
+    case "widget":
+      return widgetDialog();
+    case "pin":
+      if (native?.pinVerse()) modal.close();
+      else notify("Use Widgets on the Android home screen.");
+      return;
+    case "report":
+      return reportDetails();
+    case "older":
+      reportWeek = Math.min(3, reportWeek + 1);
+      return rerender();
+    case "newer":
+      reportWeek = Math.max(0, reportWeek - 1);
+      return rerender();
+    case "streak":
+      return explainStreak();
+    case "undoRead":
+      state.read = state.read.filter((k) => k !== keyAt());
+      persist();
+      modal.close();
+      return rerender();
+    case "log":
+      markRead();
+      modal.close();
+      rerender();
+      return notify("Reading saved for today");
     case "read":
       return go("reader", id);
     case "back":
@@ -681,6 +720,7 @@ function action(val, el) {
       return bookmark(id, false, $("textarea").value.trim());
     case "finish":
     case "rest":
+      if (page === "reader") markRead();
       if (page === "reader" && !state.done.includes(state.last)) {
         state.done.push(state.last);
         persist();
@@ -809,7 +849,7 @@ let todayKey = dateKey();
 setInterval(() => {
   if (todayKey !== dateKey()) {
     todayKey = dateKey();
-    if (page === "today") render();
+    if (page === "today" || page === "focus") render();
   }
   if (state.session && Date.now() >= state.session.end) endSession(true);
   refreshTime();

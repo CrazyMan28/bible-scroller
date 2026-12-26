@@ -1,6 +1,7 @@
 package app.closer.reader;
 
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
 import android.content.*;
 import android.os.*;
 import android.provider.Settings;
@@ -66,6 +67,7 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);openVerse();}
     @Override protected void onResume(){
         super.onResume();
+        VerseWidget.update(this);
         web.evaluateJavascript("if(typeof resumeApp==='function')resumeApp()",null);
     }
     private void navigateBack(){web.evaluateJavascript("previous()",value->{if(!"true".equals(value))moveTaskToBack(true);});}
@@ -83,7 +85,14 @@ public final class MainActivity extends Activity {
                 .putInt("mode",mode).apply();
         }
         @JavascriptInterface public boolean enabled(){return PauseService.connected;}
-        @JavascriptInterface public long used(){return PauseService.used(catalog.prefs);}
+        @JavascriptInterface public long used(){return Usage.today(catalog.prefs);}
+        @JavascriptInterface public String report(){return Usage.report(catalog.prefs);}
+        @JavascriptInterface public boolean shortsEnabled(){return ShortsService.connected;}
+        @JavascriptInterface public boolean pinVerse(){
+            AppWidgetManager manager=AppWidgetManager.getInstance(MainActivity.this);
+            if(!manager.isRequestPinAppWidgetSupported())return false;
+            return manager.requestPinAppWidget(VerseWidget.name(MainActivity.this),null,null);
+        }
         @JavascriptInterface public void access(){runOnUiThread(()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));}
         @JavascriptInterface public void stop(){tts.stop();}
         @JavascriptInterface public boolean speak(String text){
