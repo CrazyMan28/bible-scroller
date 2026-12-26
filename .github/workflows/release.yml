@@ -31,8 +31,11 @@ jobs:
         run: |
           echo "version=1.2.$((GITHUB_RUN_NUMBER - 1))" >> "$GITHUB_OUTPUT"
           echo "code=$((GITHUB_RUN_NUMBER + 3))" >> "$GITHUB_OUTPUT"
-      - name: Install Android platform and build tools
-        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
+      - name: Ensure Android platform and build tools are installed
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.1/android.jar" || ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0"
+          fi
       - name: Verify the Gradle wrapper, lint and build the release
         run: |
           echo '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
@@ -64,7 +67,9 @@ jobs:
           name: unsigned-android
       - name: Ensure Android signing tools are installed
         run: |
-          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then sdkmanager "build-tools;36.0.0"; fi
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          fi
       - name: Sign and verify the installable APK
         shell: bash
         env:
